@@ -7,6 +7,8 @@ Requirements:
 - pip install pythonnet
 """
 
+# pyright: reportMissingImports=false
+
 import sys
 import os
 import logging
@@ -41,6 +43,7 @@ class EPLANConnectionManager:
             paths = [
                 rf"C:\Program Files\EPLAN\Platform\{self.target_version}.0\Bin",
                 rf"C:\Program Files\EPLAN\Platform\{self.target_version}.0.3\Bin",
+                r"C:\Program Files\EPLAN\Platform\2026.0.3\Bin",
                 r"C:\Program Files\EPLAN\Platform\2025.0\Bin",
                 r"C:\Program Files\EPLAN\Platform\2025.0.3\Bin",
                 r"C:\Program Files\EPLAN\Platform\2024.0\Bin",
@@ -118,6 +121,32 @@ class EPLANConnectionManager:
             logger.error(self.last_error)
             return []
 
+    def _find_eplan_executable(self) -> Optional[str]:
+        """Find EPLAN.exe path."""
+        paths = [
+            rf"C:\Program Files\EPLAN\Platform\{self.target_version}.0.3\Bin\EPLAN.exe",
+            rf"C:\Program Files\EPLAN\Platform\{self.target_version}.0\Bin\EPLAN.exe",
+            r"C:\Program Files\EPLAN\Platform\2026.0.3\Bin\EPLAN.exe",
+            r"C:\Program Files\EPLAN\Platform\2025.0.3\Bin\EPLAN.exe",
+            r"C:\Program Files\EPLAN\Platform\2025.0\Bin\EPLAN.exe",
+        ]
+        for p in paths:
+            if os.path.exists(p):
+                return p
+        return None
+
+    def _start_eplan_with_remote_server(self, port: str) -> bool:
+        """
+        DEPRECATED: Auto-start not reliable due to missing install.xml.
+        To enable remote server, restart EPLAN with: EPLAN.exe /EPLANSERVERPORT:49152
+        """
+        self.last_error = (
+            "Auto-start not available. "
+            "Please restart EPLAN with: EPLAN.exe /EPLANSERVERPORT:49152"
+        )
+        logger.info(self.last_error)
+        return False
+
     def connect(self, host: str = None, port: str = None) -> dict:
         """Connect to an EPLAN instance."""
         if not self._clr_initialized:
@@ -136,6 +165,16 @@ class EPLANConnectionManager:
                     port = servers[-1]["port"]
                     logger.info(f"Auto-detected port: {port}")
                 else:
+                    # No running EPLAN with remote server found
+                    msg = (
+                        "No active EPLAN remote servers found.\n\n"
+                        "To enable remote access:\n"
+                        "1. Close current EPLAN instance\n"
+                        "2. Start EPLAN with: EPLAN.exe /EPLANSERVERPORT:49152\n"
+                        "3. Or run the StartRemoteServer.cs script in EPLAN\n\n"
+                        "Port 49152 will be used by default."
+                    )
+                    logger.warning(msg)
                     port = self.DEFAULT_PORT
 
             self.port = port

@@ -10,12 +10,27 @@ Requirements:
 
 import json
 import os
+import sys
+import logging
 from typing import Optional, List
 from mcp.server.fastmcp import FastMCP
-from eplan_connection import get_manager
-import actions
 
-TARGET_VERSION = "2025"
+# VS Code surfaces stderr from MCP servers as warnings. Route logs to stdout.
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    stream=sys.stdout,
+)
+
+try:
+    from .eplan_connection import get_manager
+    from . import actions
+except ImportError:
+    # Fallback for direct script execution from this folder.
+    from eplan_connection import get_manager
+    import actions
+
+TARGET_VERSION = "2026"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 mcp = FastMCP("EPLAN MCP Server")
@@ -1331,7 +1346,25 @@ public class MCPTest
 # DOCUMENTATION RAG (Semantic Search over Eplan_DOCS/)
 # ============================================================================
 
-from rag_engine import get_rag
+def _resolve_rag_getter():
+    """Return rag getter callable or (None, error) when optional deps are missing."""
+    try:
+        try:
+            from .rag_engine import get_rag as _get_rag  # package execution
+        except ImportError:
+            from rag_engine import get_rag as _get_rag  # direct script execution
+        return _get_rag, None
+    except Exception as exc:
+        return None, str(exc)
+
+
+def _rag_unavailable_message(import_error: str) -> dict:
+    return {
+        "success": False,
+        "error": "RAG dependencies are not installed.",
+        "details": import_error,
+        "hint": "Install optional dependencies from eplan-p8-mcp-server/requirements.txt (llama-index stack).",
+    }
 
 
 @mcp.tool()
@@ -1354,6 +1387,10 @@ def eplan_docs_search(
         n_results: Number of results to return (default 5, max 20)
         category: Optional filter - "API Reference" or "User Guide"
     """
+    get_rag, import_error = _resolve_rag_getter()
+    if get_rag is None:
+        return json.dumps(_rag_unavailable_message(import_error), indent=2)
+
     try:
         rag = get_rag()
         results = rag.search(query, n_results=n_results, category=category)
@@ -1376,6 +1413,10 @@ def eplan_docs_index(force: bool = False) -> str:
     Args:
         force: If True, re-index even if no changes detected
     """
+    get_rag, import_error = _resolve_rag_getter()
+    if get_rag is None:
+        return json.dumps(_rag_unavailable_message(import_error), indent=2)
+
     try:
         rag = get_rag()
         result = rag.index_docs(force=force)
@@ -1392,6 +1433,10 @@ def eplan_docs_stats() -> str:
     Shows: number of indexed chunks, embedding model, last index time,
     and whether a re-index is needed.
     """
+    get_rag, import_error = _resolve_rag_getter()
+    if get_rag is None:
+        return json.dumps(_rag_unavailable_message(import_error), indent=2)
+
     try:
         rag = get_rag()
         stats = rag.get_stats()

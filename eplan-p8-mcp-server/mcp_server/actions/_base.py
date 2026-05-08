@@ -4,15 +4,13 @@ Shared functions used by all action modules.
 """
 
 from typing import Optional
-import sys
-import os
+try:
+    from ..eplan_connection import get_manager
+except ImportError:
+    # Fallback for direct module execution from mcp_server/actions.
+    from eplan_connection import get_manager
 
-# Add parent directory to path for imports
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from eplan_connection import get_manager
-
-TARGET_VERSION = "2025"
+TARGET_VERSION = "2026"
 
 
 def _get_connected_manager():

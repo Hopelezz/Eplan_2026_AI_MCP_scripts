@@ -1,6 +1,6 @@
 # EPLAN P8 Documentation RAG — Cloudflare MCP Server
 
-Remote MCP server that lets Claude search the **EPLAN Electric P8** documentation (API Reference, User Guide, hidden actions) through semantic vector search.
+Remote MCP server that lets GitHub Copilot or any MCP-compatible client search the **EPLAN Electric P8** documentation (API Reference, User Guide, hidden actions) through semantic vector search.
 
 Deployed on Cloudflare Workers with Vectorize + Workers AI.
 
@@ -9,7 +9,7 @@ Deployed on Cloudflare Workers with Vectorize + Workers AI.
 ## Architecture
 
 ```
-Claude Code  -->  MCP (Streamable HTTP)  -->  Cloudflare Worker (eplan-rag-mcp)
+Copilot Chat  -->  MCP (Streamable HTTP)  -->  Cloudflare Worker (eplan-rag-mcp)
                                                    |
                                               Workers AI (bge-base-en-v1.5)
                                                    |
@@ -17,27 +17,24 @@ Claude Code  -->  MCP (Streamable HTTP)  -->  Cloudflare Worker (eplan-rag-mcp)
                                               57,492 vectors / 768 dims / cosine
 ```
 
-## Install the MCP in Claude Code
+## Install the MCP in GitHub Copilot
 
-### Via mcp-remote
+Add this server to `.vscode/mcp.json` in VS Code:
 
-```bash
-claude mcp add eplan-rag -- cmd /c npx mcp-remote https://rag2026.covaga.xyz/mcp
+```json
+{
+  "servers": {
+    "eplan-rag": {
+      "type": "http",
+      "url": "https://rag2026.covaga.xyz/mcp"
+    }
+  }
+}
 ```
 
 ### Verify
 
-```bash
-claude mcp list
-```
-
-`eplan-rag` should appear in the list. Then, inside Claude Code:
-
-```
-/mcp
-```
-
-It should show `eplan-rag` connected with 2 tools available.
+Run `MCP: List Servers` in VS Code. `eplan-rag` should appear in the list. Then open Copilot Chat, switch to `Agent`, and ask a documentation question.
 
 ## Available Tools
 

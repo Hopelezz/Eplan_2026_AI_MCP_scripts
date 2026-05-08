@@ -16,7 +16,7 @@ The repo contains four independent sub-projects: a local MCP server that drives 
 
 | Folder | Type | Purpose | EPLAN product |
 |--------|------|---------|---------------|
-| `eplan-p8-mcp-server/` | Local Python MCP | Drive a running EPLAN instance from Claude (open/close projects, exports, scripts, etc.) | EPLAN Electric P8 |
+| `eplan-p8-mcp-server/` | Local Python MCP | Drive a running EPLAN instance from GitHub Copilot or any MCP-compatible client (open/close projects, exports, scripts, etc.) | EPLAN Electric P8 |
 | `eplan-eecpro-rag-builder/` | Local Python pipeline | Scrape official docs and build a local ChromaDB vector index | EPLAN EEC Pro 2026 |
 | `cloudflare-rag-eplan-p8/` | Remote Cloudflare Worker | Serve the P8 doc index as a remote MCP + REST API | EPLAN Electric P8 |
 | `cloudflare-rag-eecpro/` | Remote Cloudflare Worker | Serve the EEC Pro doc index as a remote MCP + REST API | EPLAN EEC Pro 2026 |
@@ -25,35 +25,29 @@ Each sub-project has its own README with installation and usage details.
 
 ## What is MCP?
 
-**MCP (Model Context Protocol)** is an open standard that lets AI assistants like Claude interact with external tools and services. Instead of just generating code, Claude can actually *execute* actions in EPLAN in real-time and consult documentation through semantic search.
+**MCP (Model Context Protocol)** is an open standard that lets AI assistants like GitHub Copilot interact with external tools and services. Instead of just generating code, Copilot can actually *execute* actions in EPLAN in real-time and consult documentation through semantic search.
 
 ## Quick Start
 
 ### Local EPLAN automation (P8)
 
-The local MCP server lets Claude drive a running EPLAN instance.
+The local MCP server lets GitHub Copilot drive a running EPLAN instance. This repository now includes a shared VS Code MCP configuration in `.vscode/mcp.json`.
 
 ```bash
 pip install pythonnet mcp
-claude mcp add eplan -- python YOURPATH/eplan-p8-mcp-server/mcp_server/server.py
-claude mcp list   # should list "eplan"
 ```
 
-Then start EPLAN, open Claude Code, and say `connect to eplan`. See [`eplan-p8-mcp-server/mcp_server/README.md`](eplan-p8-mcp-server/mcp_server/README.md) for the full guide.
+Then in VS Code:
 
-![Claude CLI configured](image.png)
+1. Open `.vscode/mcp.json`.
+2. Start the `eplan` server from the inline action or run `MCP: List Servers`.
+3. Open Copilot Chat, switch to `Agent`, and say `connect to eplan`.
+
+See [`eplan-p8-mcp-server/mcp_server/README.md`](eplan-p8-mcp-server/mcp_server/README.md) for the standalone setup guide.
 
 ### Remote documentation RAGs (P8 and EEC Pro)
 
-These are already deployed and ready to use — no local data required:
-
-```bash
-# EPLAN Electric P8 documentation
-claude mcp add eplan-rag -- cmd /c npx mcp-remote https://rag2026.covaga.xyz/mcp
-
-# EPLAN EEC Pro 2026 documentation
-claude mcp add eecpro-rag -- cmd /c npx mcp-remote https://rageecpro.covaga.xyz/mcp
-```
+These are already deployed and ready to use — no local data required. They are also preconfigured in `.vscode/mcp.json` for GitHub Copilot in VS Code.
 
 See [`cloudflare-rag-eplan-p8/README.md`](cloudflare-rag-eplan-p8/README.md) and [`cloudflare-rag-eecpro/README.md`](cloudflare-rag-eecpro/README.md) for the tools, REST endpoints, and architecture.
 
@@ -92,9 +86,9 @@ def eplan_open_project(project_path: str) -> str:
     return json.dumps(open_project(project_path), indent=2)
 ```
 
-### 3. Restart Claude CLI
+### 3. Restart the MCP server in VS Code
 
-The new tool will be available after restarting Claude.
+The new tool will be available after restarting the MCP server or reloading VS Code.
 
 ![EPLAN test](image-1.png)
 
@@ -103,7 +97,7 @@ The new tool will be available after restarting Claude.
 1. **Test in EPLAN first** — use EPLAN's scripting console to verify the action works.
 2. **Check parameters** — every action has specific parameters; refer to the EPLAN API docs.
 3. **Handle paths carefully** — Windows paths need escaping (`\\`) or forward slashes (`/`).
-4. **Write meaningful docstrings** — Claude uses the docstring to decide when to call the tool.
+4. **Write meaningful docstrings** — Copilot and other MCP clients use the docstring to decide when to call the tool.
 
 ## Changing EPLAN Version
 
@@ -119,4 +113,4 @@ The target EPLAN version is configured in **3 files**. Update all of them when s
 
 - [EPLAN API Documentation](https://www.eplan.help/)
 - [MCP Protocol Specification](https://modelcontextprotocol.io/)
-- [Claude Code Documentation](https://docs.anthropic.com/claude-code)
+- [GitHub Copilot MCP Documentation](https://docs.github.com/en/copilot/customizing-copilot/extending-copilot-chat-with-mcp)

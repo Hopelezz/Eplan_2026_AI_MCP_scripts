@@ -1,6 +1,6 @@
 # EPLAN EEC Pro Documentation RAG — Cloudflare MCP Server
 
-Remote MCP server that lets Claude search the **EPLAN EEC Pro 2026** documentation through semantic vector search.
+Remote MCP server that lets GitHub Copilot or any MCP-compatible client search the **EPLAN EEC Pro 2026** documentation through semantic vector search.
 
 Deployed on Cloudflare Workers with Vectorize + Workers AI.
 
@@ -9,7 +9,7 @@ Deployed on Cloudflare Workers with Vectorize + Workers AI.
 ## Architecture
 
 ```
-Claude Code  -->  MCP (Streamable HTTP)  -->  Cloudflare Worker (eecpro-rag-mcp)
+Copilot Chat  -->  MCP (Streamable HTTP)  -->  Cloudflare Worker (eecpro-rag-mcp)
                                                    |
                                               Workers AI (bge-base-en-v1.5)
                                                    |
@@ -34,27 +34,24 @@ python migration/scripts/01_verify_and_export.py
 cd migration && bash scripts/02_deploy_to_cloudflare.sh
 ```
 
-## Install the MCP in Claude Code
+## Install the MCP in GitHub Copilot
 
-### Via mcp-remote
+Add this server to `.vscode/mcp.json` in VS Code:
 
-```bash
-claude mcp add eecpro-rag -- cmd /c npx mcp-remote https://rageecpro.covaga.xyz/mcp
+```json
+{
+  "servers": {
+    "eecpro-rag": {
+      "type": "http",
+      "url": "https://rageecpro.covaga.xyz/mcp"
+    }
+  }
+}
 ```
 
 ### Verify
 
-```bash
-claude mcp list
-```
-
-`eecpro-rag` should appear in the list. Then, inside Claude Code:
-
-```
-/mcp
-```
-
-It should show `eecpro-rag` connected with 2 tools available.
+Run `MCP: List Servers` in VS Code. `eecpro-rag` should appear in the list. Then open Copilot Chat, switch to `Agent`, and ask a documentation question.
 
 ## Available Tools
 
