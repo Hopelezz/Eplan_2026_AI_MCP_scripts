@@ -3705,7 +3705,16 @@ public class ManageStructureDescriptions_Extension
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(30, 41, 59);
         grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
 
-        grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Apply",               HeaderText = "Apply",                           Width = 56 });
+        grid.Columns.Add(new DataGridViewCheckBoxColumn
+        {
+            Name = "Apply",
+            HeaderText = "Apply",
+            Width = 56,
+            ThreeState = false,
+            TrueValue = true,
+            FalseValue = false,
+            IndeterminateValue = false
+        });
         grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "Identifier",           HeaderText = "Identifier",                      Width = 220, ReadOnly = true });
         grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "CurrentDescription",   HeaderText = "Current Description",             Width = 240, ReadOnly = true });
         grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "CurrentLocale",        HeaderText = "Current Locale",                  Width = 120, ReadOnly = true });
@@ -3726,8 +3735,9 @@ public class ManageStructureDescriptions_Extension
         foreach (ValidationItem issue in source)
         {
             bool isChecked = string.Equals(issue.Status, "Mismatch", StringComparison.OrdinalIgnoreCase);
-            int rowIdx = grid.Rows.Add(isChecked, issue.Identifier, issue.CurrentDescription, issue.CurrentLocale, issue.ExpectedDescription, issue.Status);
+            int rowIdx = grid.Rows.Add(false, issue.Identifier, issue.CurrentDescription, issue.CurrentLocale, issue.ExpectedDescription, issue.Status);
             DataGridViewRow row = grid.Rows[rowIdx];
+            row.Cells["Apply"].Value = isChecked;
             row.Tag = issue;
             StyleRowByStatus(row, issue.Status);
         }
