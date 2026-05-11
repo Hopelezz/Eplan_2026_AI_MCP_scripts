@@ -8,10 +8,11 @@ The repo contains four independent sub-projects: a local MCP server that drives 
 
 ```
 .
-├── eplan-p8-mcp-server/          # LOCAL: MCP server that controls EPLAN P8 (and embedded RAG engine)
-├── eplan-eecpro-rag-builder/     # LOCAL: scraper + LlamaIndex/ChromaDB indexer for EEC Pro docs
+├── cloudflare-rag-eecpro/        # REMOTE: Cloudflare Worker that serves the EEC Pro docs RAG over MCP
 ├── cloudflare-rag-eplan-p8/      # REMOTE: Cloudflare Worker that serves the P8 docs RAG over MCP
-└── cloudflare-rag-eecpro/        # REMOTE: Cloudflare Worker that serves the EEC Pro docs RAG over MCP
+├── eplan-eecpro-rag-builder/     # LOCAL: scraper + LlamaIndex/ChromaDB indexer for EEC Pro docs
+├── eplan-p8-mcp-server/          # LOCAL: MCP server that controls EPLAN P8 (and embedded RAG engine)
+└── excel-mcp-server/             # LOCAL: MCP server that controls Microsoft Excel
 ```
 
 | Folder | Type | Purpose | EPLAN product |
@@ -20,6 +21,8 @@ The repo contains four independent sub-projects: a local MCP server that drives 
 | `eplan-eecpro-rag-builder/` | Local Python pipeline | Scrape official docs and build a local ChromaDB vector index | EPLAN EEC Pro 2026 |
 | `cloudflare-rag-eplan-p8/` | Remote Cloudflare Worker | Serve the P8 doc index as a remote MCP + REST API | EPLAN Electric P8 |
 | `cloudflare-rag-eecpro/` | Remote Cloudflare Worker | Serve the EEC Pro doc index as a remote MCP + REST API | EPLAN EEC Pro 2026 |
+| `excel-mcp-server/` | Node.js MCP server | Drive Excel from GitHub Copilot or any MCP-compatible client (open/close workbooks, read/write cells, etc.) | Microsoft Excel |
+|--------|------|---------|---------------|
 
 Each sub-project has its own README with installation and usage details.
 
@@ -105,9 +108,9 @@ The target EPLAN version is configured in **3 files**. Update all of them when s
 
 | File | What to change |
 |------|----------------|
-| `eplan-p8-mcp-server/mcp_server/server.py` | `TARGET_VERSION = "2025"` |
-| `eplan-p8-mcp-server/mcp_server/actions/_base.py` | `TARGET_VERSION = "2025"` |
-| `eplan-p8-mcp-server/mcp_server/eplan_connection.py` | Default parameter in `__init__` and `get_manager` (`target_version: str = "2025"`) |
+| `eplan-p8-mcp-server/mcp_server/server.py` | `TARGET_VERSION = "2026"` |
+| `eplan-p8-mcp-server/mcp_server/actions/_base.py` | `TARGET_VERSION = "2026"` |
+| `eplan-p8-mcp-server/mcp_server/eplan_connection.py` | Default parameter in `__init__` and `get_manager` (`target_version: str = "2026"`) |
 
 ## Resources
 

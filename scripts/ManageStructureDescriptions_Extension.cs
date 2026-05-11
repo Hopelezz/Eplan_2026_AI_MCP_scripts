@@ -1,8 +1,9 @@
 namespace ManageStructureDescriptionsScript
 {
-using System;
-using System.Collections.Generic;
-using System.Drawing;
+    using System;
+    using System.Collections;
+    using System.Collections.Generic;
+    using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -52,7 +53,6 @@ public class ManageStructureDescriptions_Extension
 
     private static readonly bool INCLUDE_NO_RULE_MISSING_IN_REPORT = false;
     private static readonly bool INCLUDE_MATCH_ROWS_IN_REPORT      = true;
-    private static readonly bool APPLY_UPDATE_FUNCTION_DESCRIPTIONS = false;
     #endregion
 
     #region Structure type definitions
@@ -70,6 +70,161 @@ public class ManageStructureDescriptions_Extension
 
     private static Dictionary<string, List<StructureDescriptionRule>> _rulesByType;
     private static List<string> _localeColumns = new List<string>();
+    private static string _lastExcelLoadSummary = string.Empty;
+
+    private sealed class StructureDescriptionSpec
+    {
+        public string StructureType { get; private set; }
+        public string[] ReadCandidates { get; private set; }
+        public string[] WriteCandidates { get; private set; }
+        public bool AllowGenericReadFallback { get; private set; }
+
+        public StructureDescriptionSpec(string structureType, string[] readCandidates, string[] writeCandidates, bool allowGenericReadFallback)
+        {
+            StructureType = structureType;
+            ReadCandidates = readCandidates ?? new string[0];
+            WriteCandidates = writeCandidates ?? new string[0];
+            AllowGenericReadFallback = allowGenericReadFallback;
+        }
+    }
+
+    private static readonly Dictionary<string, StructureDescriptionSpec> STRUCTURE_SPECS = new Dictionary<string, StructureDescriptionSpec>(StringComparer.Ordinal)
+    {
+        {
+            "=",
+            new StructureDescriptionSpec(
+                "=",
+                new[]
+                {
+                    "DESIGNATION_PLANT_DESCR",
+                    "DESIGNATION_FULLPLANT_DESCR",
+                    "DESIGNATION_FUNCTIONALASSIGNMENT_DESCR",
+                    "DESIGNATION_FULLFUNCTIONALASSIGNMENT_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT1_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT2_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT3_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT4_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT5_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT6_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT7_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT8_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT9_DESCR",
+                    "LOCATION_DESCRIPTION",
+                    "LOCATION_DESCRIPTION_2"
+                },
+                new[]
+                {
+                    "DESIGNATION_PLANT_DESCR",
+                    "DESIGNATION_FUNCTIONALASSIGNMENT_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT1_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT2_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT3_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT4_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT5_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT6_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT7_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT8_DESCR",
+                    "DESIGNATION_SUBFUNCTIONALASSIGNMENT9_DESCR",
+                    "LOCATION_DESCRIPTION",
+                    "LOCATION_DESCRIPTION_2"
+                },
+                true)
+        },
+        {
+            "++",
+            new StructureDescriptionSpec(
+                "++",
+                new[]
+                {
+                    "DESIGNATION_PLACEOFINSTALLATION_DESCR",
+                    "DESIGNATION_FULLPLACEOFINSTALLATION_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION1_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION2_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION3_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION4_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION5_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION6_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION7_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION8_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION9_DESCR"
+                },
+                new[]
+                {
+                    "DESIGNATION_PLACEOFINSTALLATION_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION1_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION2_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION3_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION4_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION5_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION6_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION7_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION8_DESCR",
+                    "DESIGNATION_SUBPLACEOFINSTALLATION9_DESCR"
+                },
+                false)
+        },
+        {
+            "+",
+            new StructureDescriptionSpec(
+                "+",
+                new[]
+                {
+                    "LOCATION_DESCRIPTION",
+                    "LOCATION_DESCRIPTION_2",
+                    "LOCATION_DESCRIPTION_3",
+                    "LOCATION_DESCRIPTION_SUPPLEMENTARYFIELD",
+                    "DESIGNATION_LOCATION_DESCR",
+                    "DESIGNATION_FULLLOCATION_DESCR",
+                    "DESIGNATION_SUBLOCATION1_DESCR",
+                    "DESIGNATION_SUBLOCATION2_DESCR",
+                    "DESIGNATION_SUBLOCATION3_DESCR",
+                    "DESIGNATION_SUBLOCATION4_DESCR",
+                    "DESIGNATION_SUBLOCATION5_DESCR",
+                    "DESIGNATION_SUBLOCATION6_DESCR",
+                    "DESIGNATION_SUBLOCATION7_DESCR",
+                    "DESIGNATION_SUBLOCATION8_DESCR",
+                    "DESIGNATION_SUBLOCATION9_DESCR"
+                },
+                new[]
+                {
+                    "LOCATION_DESCRIPTION",
+                    "LOCATION_DESCRIPTION_2",
+                    "LOCATION_DESCRIPTION_3",
+                    "LOCATION_DESCRIPTION_SUPPLEMENTARYFIELD",
+                    "DESIGNATION_LOCATION_DESCR",
+                    "DESIGNATION_SUBLOCATION1_DESCR",
+                    "DESIGNATION_SUBLOCATION2_DESCR",
+                    "DESIGNATION_SUBLOCATION3_DESCR",
+                    "DESIGNATION_SUBLOCATION4_DESCR",
+                    "DESIGNATION_SUBLOCATION5_DESCR",
+                    "DESIGNATION_SUBLOCATION6_DESCR",
+                    "DESIGNATION_SUBLOCATION7_DESCR",
+                    "DESIGNATION_SUBLOCATION8_DESCR",
+                    "DESIGNATION_SUBLOCATION9_DESCR"
+                },
+                false)
+        },
+        {
+            "&",
+            new StructureDescriptionSpec(
+                "&",
+                new[]
+                {
+                    "DESIGNATION_DOCTYPE_DESCR",
+                    "DESIGNATION_FULLDOCTYPE_DESCR",
+                    "DESIGNATION_DOCUMENTTYPE_DESCR",
+                    "DESIGNATION_FULLDOCUMENTTYPE_DESCR",
+                    "LOCATION_DESCRIPTION",
+                    "LOCATION_DESCRIPTION_2"
+                },
+                new[]
+                {
+                    "DESIGNATION_DOCTYPE_DESCR",
+                    "DESIGNATION_DOCUMENTTYPE_DESCR"
+                },
+                false)
+        }
+    };
     #endregion
 
     #region Fallback built-in rules (used if Excel file not found)
@@ -128,21 +283,39 @@ public class ManageStructureDescriptions_Extension
         public string StructureType       { get; private set; }
         public string Identifier          { get; private set; }
         public string CurrentDescription  { get; private set; }
+        public string CurrentLocale       { get; private set; }
+        public string SourcePropertyName  { get; private set; }
         public string ExpectedDescription { get; private set; }
         public string Status              { get; private set; }
         public Dictionary<string, string> AllTranslations { get; private set; }
         public object LocationObject      { get; private set; }
 
         public ValidationItem(string structureType, string identifier, string currentDescription,
-            string expectedDescription, string status, Dictionary<string, string> allTranslations, object locationObject = null)
+            string currentLocale, string sourcePropertyName, string expectedDescription, string status, Dictionary<string, string> allTranslations, object locationObject = null)
         {
             StructureType       = structureType;
             Identifier          = identifier;
             CurrentDescription  = currentDescription;
+            CurrentLocale       = currentLocale;
+            SourcePropertyName  = sourcePropertyName;
             ExpectedDescription = expectedDescription;
             Status              = status;
             AllTranslations     = allTranslations ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             LocationObject      = locationObject;
+        }
+    }
+
+    private sealed class ApplySelection
+    {
+        public string ExpectedDescription { get; private set; }
+        public Dictionary<string, string> Translations { get; private set; }
+        public string SourcePropertyName { get; private set; }
+
+        public ApplySelection(string expectedDescription, Dictionary<string, string> translations, string sourcePropertyName)
+        {
+            ExpectedDescription = expectedDescription;
+            Translations = translations ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            SourcePropertyName = sourcePropertyName;
         }
     }
 
@@ -166,12 +339,29 @@ public class ManageStructureDescriptions_Extension
         public int AlreadyCorrect { get; set; }
         public int Skipped        { get; set; }
         public int Errors         { get; set; }
+        public bool Cancelled     { get; set; }
         public Dictionary<string, string> StatusByCode  { get; private set; }
         public Dictionary<string, string> CurrentByCode { get; private set; }
+        public Dictionary<string, string> CurrentLocaleByCode { get; private set; }
         public ApplyRunResult()
         {
-            StatusByCode  = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            CurrentByCode = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            StatusByCode        = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            CurrentByCode       = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            CurrentLocaleByCode = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    private sealed class WritableDescriptionTarget
+    {
+        public object Owner { get; private set; }
+        public object Properties { get; private set; }
+        public string DescriptionField { get; private set; }
+
+        public WritableDescriptionTarget(object owner, object properties, string descriptionField)
+        {
+            Owner = owner;
+            Properties = properties;
+            DescriptionField = descriptionField ?? string.Empty;
         }
     }
     #endregion
@@ -241,7 +431,7 @@ public class ManageStructureDescriptions_Extension
 
         List<LocatedObject> locations = GetLocationObjects(project);
         Dictionary<string, string> fnMap = null;
-        Dictionary<string, string> typeAwareMap = BuildTypedDescriptionMapFromProject(project);
+        Dictionary<string, string> typeAwareMap = BuildTypeAwareLocationDescriptionMap(locations);
 
         var itemsByType = new Dictionary<string, List<ValidationItem>>(StringComparer.Ordinal);
         foreach (string st in STRUCTURE_TYPES) itemsByType[st] = new List<ValidationItem>();
@@ -264,7 +454,9 @@ public class ManageStructureDescriptions_Extension
             string prefixedIdentifier = structureType + code;
             if (!seenPrefixedIdentifiers.Add(prefixedIdentifier)) continue;
 
-            string currentDescription = GetEffectiveLocationDescription(location, code, structureType, fnMap, typeAwareMap);
+            string currentLocale;
+            string sourcePropertyName;
+            string currentDescription = GetEffectiveLocationDescription(location, code, structureType, fnMap, typeAwareMap, out currentLocale, out sourcePropertyName);
 
             string expectedDescription;
             Dictionary<string, string> allTranslations;
@@ -276,16 +468,22 @@ public class ManageStructureDescriptions_Extension
             if (string.IsNullOrWhiteSpace(currentDescription))
             {
                 if (hasRule)
-                    list.Add(new ValidationItem(structureType, prefixedIdentifier, "", expectedDescription, "Missing (rule exists)", allTranslations, location));
+                    list.Add(new ValidationItem(structureType, prefixedIdentifier, "", currentLocale, sourcePropertyName, expectedDescription, "Missing (rule exists)", allTranslations, location));
                 else
-                    list.Add(new ValidationItem(structureType, prefixedIdentifier, "", "", "Missing (no rule)", null, location));
+                    list.Add(new ValidationItem(structureType, prefixedIdentifier, "", currentLocale, sourcePropertyName, "", "Missing (no rule)", null, location));
             }
             else if (hasRule && !string.Equals(currentDescription, expectedDescription, StringComparison.OrdinalIgnoreCase))
-                list.Add(new ValidationItem(structureType, prefixedIdentifier, currentDescription, expectedDescription, "Mismatch", allTranslations, location));
+            {
+                list.Add(new ValidationItem(structureType, prefixedIdentifier, currentDescription, currentLocale, sourcePropertyName, expectedDescription, "Mismatch", allTranslations, location));
+            }
             else if (hasRule)
-                list.Add(new ValidationItem(structureType, prefixedIdentifier, currentDescription, expectedDescription, "Match", allTranslations, location));
+            {
+                list.Add(new ValidationItem(structureType, prefixedIdentifier, currentDescription, currentLocale, sourcePropertyName, expectedDescription, "Match", allTranslations, location));
+            }
             else
-                list.Add(new ValidationItem(structureType, prefixedIdentifier, currentDescription, "", "No rule", null, location));
+            {
+                list.Add(new ValidationItem(structureType, prefixedIdentifier, currentDescription, currentLocale, sourcePropertyName, "", "No rule", null, location));
+            }
         }
 
         int totalRules = _rulesByType.Values.Sum(l => l.Count);
@@ -304,63 +502,44 @@ public class ManageStructureDescriptions_Extension
 
     private static void EnsureRulesLoaded()
     {
-        if (_rulesByType != null) return;
+        // Always rebuild from workbook; do not use cached rules between runs.
+        _rulesByType = null;
 
         string excelPath = FindExcelFile();
-        Dictionary<string, string> csvPaths = FindCsvFallbackFiles();
-        bool anyCsvExists = csvPaths.Values.Any(p => !string.IsNullOrEmpty(p) && File.Exists(p));
-
-        if (!string.IsNullOrEmpty(excelPath) && File.Exists(excelPath))
-        {
-            try
-            {
-                _rulesByType = LoadRulesFromExcel(excelPath);
-                if (_rulesByType.Values.Sum(l => l.Count) > 0) return;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    "Could not load " + EXCEL_FILENAME + ":\n" + ex.Message +
-                    "\n\nTrying CSV fallback before built-in rules.",
-                    "Excel Load Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-        }
-
-        if (anyCsvExists)
-        {
-            try
-            {
-                _rulesByType = LoadRulesFromCsvFallbackFiles(csvPaths);
-                if (_rulesByType.Values.Sum(l => l.Count) > 0) return;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    "Could not load CSV fallback files (=.csv, +.csv, ++.csv, &.csv):\n" + ex.Message +
-                    "\n\nFalling back to built-in rules.",
-                    "CSV Load Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-        }
-
-        if ((!File.Exists(excelPath ?? string.Empty)) && !anyCsvExists)
-        {
-            MessageBox.Show(
-                EXCEL_FILENAME + " and CSV fallback files not found next to this script.\n" +
-                "Falling back to built-in rules.\n\nExpected:\n" +
-                (excelPath ?? "(unknown)") + "\n" +
-                (csvPaths.ContainsKey("=") ? csvPaths["="] : "(unknown)") + "\n" +
-                (csvPaths.ContainsKey("+") ? csvPaths["+"] : "(unknown)") + "\n" +
-                (csvPaths.ContainsKey("++") ? csvPaths["++"] : "(unknown)") + "\n" +
-                (csvPaths.ContainsKey("&") ? csvPaths["&"] : "(unknown)"),
-                "Rules File Not Found", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
-
-        // Fallback
         _rulesByType = new Dictionary<string, List<StructureDescriptionRule>>(StringComparer.Ordinal);
         foreach (string st in STRUCTURE_TYPES) _rulesByType[st] = new List<StructureDescriptionRule>();
-        _rulesByType["+"].AddRange(FALLBACK_RULES_MOUNTING);
         _localeColumns.Clear();
         _localeColumns.Add(PREFERRED_LOCALE);
+
+        if (string.IsNullOrWhiteSpace(excelPath) || !File.Exists(excelPath))
+        {
+            MessageBox.Show(
+                EXCEL_FILENAME + " not found.\n\nExpected path:\n" + (excelPath ?? "(unknown)"),
+                "Rules File Not Found", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        try
+        {
+            Dictionary<string, List<StructureDescriptionRule>> loaded = LoadRulesFromExcel(excelPath);
+            if (loaded != null) _rulesByType = loaded;
+
+            int count = _rulesByType.Values.Sum(l => l.Count);
+            if (count <= 0)
+            {
+                MessageBox.Show(
+                    "No rules were loaded from " + EXCEL_FILENAME + ".\n" +
+                    "Check workbook sheet names and row headers.\n\n" +
+                    (_lastExcelLoadSummary ?? string.Empty),
+                    "Rules Load Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "Could not load " + EXCEL_FILENAME + ":\n" + ex.Message,
+                "Excel Load Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private const string HARDCODED_SCRIPTS_DIR = @"C:\Users\mark.spratt\source\repos\Eplan_2026_AI_MCP_scripts\scripts";
@@ -383,62 +562,37 @@ public class ManageStructureDescriptions_Extension
 
     private static string FindFileInKnownPaths(string fileName)
     {
-        // 1. Hardcoded scripts folder (primary)
+        if (string.IsNullOrWhiteSpace(fileName)) return string.Empty;
+
+        // 1) Repository scripts folder (primary deterministic source)
         string hardcoded = Path.Combine(HARDCODED_SCRIPTS_DIR, fileName);
         if (File.Exists(hardcoded)) return hardcoded;
 
-        // 2. Same folder as script (EPLAN PathMap)
+        // 2) Current working directory
         try
         {
-            string dir = PathMap.SubstitutePath("$(SCRIPTPATH)");
-            if (!string.IsNullOrEmpty(dir))
+            string cwd = Directory.GetCurrentDirectory();
+            if (!string.IsNullOrWhiteSpace(cwd))
             {
-                string c = Path.Combine(dir, fileName);
-                if (File.Exists(c)) return c;
+                string candidate = Path.Combine(cwd, fileName);
+                if (File.Exists(candidate)) return candidate;
+
+                string scriptsCandidate = Path.Combine(cwd, "scripts", fileName);
+                if (File.Exists(scriptsCandidate)) return scriptsCandidate;
             }
         }
         catch { }
 
-        // 3. EPLAN scripts root
-        try
-        {
-            string dir = PathMap.SubstitutePath("$(MD_SCRIPTS)");
-            if (!string.IsNullOrEmpty(dir))
-            {
-                string c = Path.Combine(dir, fileName);
-                if (File.Exists(c)) return c;
-            }
-        }
-        catch { }
-
-        // 4. Executing assembly folder
-        try
-        {
-            string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            if (!string.IsNullOrEmpty(dir))
-            {
-                string c = Path.Combine(dir, fileName);
-                if (File.Exists(c)) return c;
-            }
-        }
-        catch { }
-
-        // Fallback: return hardcoded path so the error message points to the right place
+        // Return deterministic expected path so callers can show useful diagnostics.
         return hardcoded;
     }
 
-    /// <summary>
-    /// Reads StructureDescriptions.xlsx via Excel COM automation so that TRANSLATE formulas
-    /// are evaluated by Excel itself before we read the cell values.
-    /// Sheet names must be one of: "+", "++", "=", "&"
-    /// Row 1 = header: Column A is a label (ignored), Column B+ are locale codes (en_US, de_DE, …)
-    /// Row 2+ = data:  Column A = ID pattern (e.g. BD{n}), Column B+ = computed descriptions
-    /// </summary>
     private static Dictionary<string, List<StructureDescriptionRule>> LoadRulesFromExcel(string path)
     {
         var result = new Dictionary<string, List<StructureDescriptionRule>>(StringComparer.Ordinal);
         foreach (string st in STRUCTURE_TYPES) result[st] = new List<StructureDescriptionRule>();
         _localeColumns.Clear();
+        var sheetSummary = new List<string>();
 
         // ── Open Excel invisibly via COM automation ────────────────────────────
         object excel = null;
@@ -469,22 +623,52 @@ public class ManageStructureDescriptions_Extension
             object sheets = ExcelGet(workbook, "Worksheets");
             int sheetCount = (int)Convert.ChangeType(ExcelGet(sheets, "Count"), typeof(int));
 
-            for (int si = 1; si <= sheetCount; si++)
+            // Deterministic workbook contract: read these exact sheet names only.
+            var expectedSheets = new[]
             {
-                object sheet = ExcelCall(sheets, "Item", si);
-                string sheetName = (ExcelGet(sheet, "Name") ?? string.Empty).ToString().Trim();
-                string mappedType = NormalizeStructureTypeToken(sheetName, si);
-                if (string.IsNullOrEmpty(mappedType))
+                new KeyValuePair<string, string>("=", "HighLevel"),
+                new KeyValuePair<string, string>("++", "InstallationLocation"),
+                new KeyValuePair<string, string>("+", "MountingLocation"),
+                new KeyValuePair<string, string>("&", "DocType")
+            };
+
+            for (int i = 0; i < expectedSheets.Length; i++)
+            {
+                var expected = expectedSheets[i];
+                string mappedType = expected.Key;
+                string expectedSheetName = expected.Value;
+
+                int sheetIndex = i + 1;
+                if (sheetIndex > sheetCount)
                 {
-                    ExcelCall(sheet, "_Default"); // no-op, just keep ref alive
+                    sheetSummary.Add("Sheet '" + expectedSheetName + "' -> missing (index " + sheetIndex + " not present)");
                     continue;
+                }
+
+                object sheet = ExcelCall(sheets, "Item", sheetIndex);
+                if (sheet == null)
+                {
+                    sheetSummary.Add("Sheet '" + expectedSheetName + "' -> unreadable (index " + sheetIndex + ")");
+                    continue;
+                }
+
+                string sheetName = (ExcelGet(sheet, "Name") ?? expectedSheetName).ToString().Trim();
+                string discoveredKey = NormalizeSheetNameForLookup(sheetName);
+                string expectedKey = NormalizeSheetNameForLookup(expectedSheetName);
+                if (!string.IsNullOrEmpty(discoveredKey) && !string.Equals(discoveredKey, expectedKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    sheetSummary.Add("Sheet index " + sheetIndex + " name mismatch: expected '" + expectedSheetName + "', found '" + sheetName + "'");
                 }
 
                 // Find used range dimensions
                 object usedRange = ExcelGet(sheet, "UsedRange");
                 int rowCount = (int)Convert.ChangeType(ExcelGet(ExcelGet(usedRange, "Rows"), "Count"), typeof(int));
                 int colCount = (int)Convert.ChangeType(ExcelGet(ExcelGet(usedRange, "Columns"), "Count"), typeof(int));
-                if (rowCount < 2 || colCount < 2) continue;
+                if (rowCount < 2 || colCount < 2)
+                {
+                    sheetSummary.Add("Sheet '" + sheetName + "' -> " + mappedType + " (no data rows)");
+                    continue;
+                }
 
                 // Read header row (row 1): columns B+ are locale codes
                 var locales = new List<string>();
@@ -498,6 +682,7 @@ public class ManageStructureDescriptions_Extension
                 }
 
                 List<StructureDescriptionRule> ruleList = result[mappedType];
+                int beforeCount = ruleList.Count;
 
                 // Read data rows (row 2+): column A = pattern, B+ = computed descriptions
                 for (int r = 2; r <= rowCount; r++)
@@ -518,6 +703,9 @@ public class ManageStructureDescriptions_Extension
                     }
                     ruleList.Add(new StructureDescriptionRule(mappedType, code, translations));
                 }
+
+                int added = ruleList.Count - beforeCount;
+                sheetSummary.Add("Sheet '" + sheetName + "' -> " + mappedType + " (" + added + " rules)");
             }
         }
         finally
@@ -529,6 +717,7 @@ public class ManageStructureDescriptions_Extension
         }
 
         if (_localeColumns.Count == 0) _localeColumns.Add(PREFERRED_LOCALE);
+        _lastExcelLoadSummary = string.Join("\n", sheetSummary.ToArray());
         return result;
     }
 
@@ -638,32 +827,55 @@ public class ManageStructureDescriptions_Extension
 
     private static string NormalizeStructureTypeToken(string token, int sheetIndex)
     {
-        string t = (token ?? string.Empty).Trim();
+        // Normalize sheet names deterministically (no heuristic fallbacks).
+        string t = (token ?? string.Empty)
+            .Replace('\u00A0', ' ')   // NBSP
+            .Replace("\u200B", string.Empty) // zero-width space
+            .Replace("\u200C", string.Empty)
+            .Replace("\u200D", string.Empty)
+            .Replace("\uFEFF", string.Empty)
+            .Trim()
+            .Trim('\'', '"');
+
         if (string.IsNullOrEmpty(t)) return null;
 
-        if (t == "++" || t == "+" || t == "=" || t == "&") return t;
+        if (string.Equals(t, "++", StringComparison.Ordinal)) return "++";
+        if (string.Equals(t, "+", StringComparison.Ordinal)) return "+";
+        if (string.Equals(t, "=", StringComparison.Ordinal)) return "=";
+        if (string.Equals(t, "&", StringComparison.Ordinal)) return "&";
+
+        // Exact canonical workbook tab names.
+        if (string.Equals(t, "HighLevel", StringComparison.OrdinalIgnoreCase)) return "=";
+        if (string.Equals(t, "InstallationLocation", StringComparison.OrdinalIgnoreCase)) return "++";
+        if (string.Equals(t, "MountingLocation", StringComparison.OrdinalIgnoreCase)) return "+";
+        if (string.Equals(t, "DocType", StringComparison.OrdinalIgnoreCase)) return "&";
 
         // Normalize to alphanumeric key so names like "High Level", "high_level", "high-level"
         // all resolve to the same canonical type.
         string u = new string(t.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
 
-        // Canonical workbook sheet names (and tolerated aliases/typos).
-        if (u == "HIGHLEVEL" || u == "HIGHLVL" || u == "HIGHFUNCTION" || u == "FUNCTIONALASSIGNMENT") return "=";
-        if (u == "INSTALLATIONLOCATION" || u == "INSTALLLOCATION" || u == "INSTALLATIONSITE" || u == "PLACEOFINSTALLATION") return "++";
-        if (u == "MOUNTINGLOCATION" || u == "LOCATION" || u == "MOUNTLOCATION") return "+";
-        if (u == "DOCTYPE" || u == "DOCUMENTTYPE" || u == "DOCUMENT") return "&";
-
-        // Legacy label fallback parsing.
-        string ul = t.ToUpperInvariant();
-        if (ul.Contains("(++)") || ul.StartsWith("++") || ul.Contains("INSTALL")) return "++";
-        if (ul.Contains("(+)")  || ul.StartsWith("+")  || ul.Contains("MOUNT")) return "+";
-        if (ul.Contains("(=)")  || ul.StartsWith("=")  || ul.Contains("HIGH LEVEL") || ul.Contains("PLANT")) return "=";
-        if (ul.Contains("(&)")  || ul.StartsWith("&")  || ul.Contains("DOCUMENT") || ul.Contains("DOC")) return "&";
-
-        // If first sheet is unlabeled/non-standard, treat it as '=' because that's the project-first section.
-        if (sheetIndex == 1) return "=";
+        // Canonical workbook sheet names after normalization.
+        if (u == "HIGHLEVEL") return "=";
+        if (u == "INSTALLATIONLOCATION") return "++";
+        if (u == "MOUNTINGLOCATION") return "+";
+        if (u == "DOCTYPE") return "&";
 
         return null;
+    }
+
+    private static string NormalizeSheetNameForLookup(string name)
+    {
+        string t = (name ?? string.Empty)
+            .Replace('\u00A0', ' ')
+            .Replace("\u200B", string.Empty)
+            .Replace("\u200C", string.Empty)
+            .Replace("\u200D", string.Empty)
+            .Replace("\uFEFF", string.Empty)
+            .Trim()
+            .Trim('\'', '"');
+
+        if (string.IsNullOrWhiteSpace(t)) return string.Empty;
+        return new string(t.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
     }
 
     // ── Excel COM reflection helpers ──────────────────────────────────────────
@@ -685,7 +897,16 @@ public class ManageStructureDescriptions_Extension
     private static object ExcelCall(object obj, string name, params object[] args)
     {
         if (obj == null) return null;
+        // COM members like Worksheets.Item / Cells.Item can be exposed as a property
+        // getter or as a default member depending on Office/interop variant.
         try { return obj.GetType().InvokeMember(name, BindingFlags.InvokeMethod, null, obj, args); }
+        catch { }
+
+        try { return obj.GetType().InvokeMember(name, BindingFlags.GetProperty, null, obj, args); }
+        catch { }
+
+        // Last resort for collections that expose only the default member.
+        try { return obj.GetType().InvokeMember("_Default", BindingFlags.GetProperty, null, obj, args); }
         catch { return null; }
     }
 
@@ -1040,7 +1261,20 @@ public class ManageStructureDescriptions_Extension
     #endregion
 
     #region Location helpers
-    private static string SafeText(object value) { return value == null ? string.Empty : value.ToString().Trim(); }
+    private static string SafeText(object value)
+    {
+        if (value == null) return string.Empty;
+        try
+        {
+            string s = value.ToString();
+            return s == null ? string.Empty : s.Trim();
+        }
+        catch
+        {
+            // EPLAN PropertyValue can throw EmptyPropertyException when the property is not set.
+            return string.Empty;
+        }
+    }
 
     private static string GetProjectName(object project) { return SafeText(GetPropertyValue(project, "ProjectName")); }
 
@@ -1275,12 +1509,79 @@ public class ManageStructureDescriptions_Extension
     private static string GetLocationProperty(object location, string propertyName)
     {
         // Some location metadata is exposed directly on the location object, not only via Properties.
-            string direct = ConvertPropertyValueToText(GetPropertyValue(location, propertyName));
+        string direct = ConvertPropertyValueToText(GetPropertyValue(location, propertyName));
         if (!string.IsNullOrWhiteSpace(direct)) return direct;
 
         object properties = GetPropertyValue(location, "Properties");
+        if (properties == null) return string.Empty;
+
+        // Prefer direct CLR property first when present.
+        string fromClr = ConvertPropertyValueToText(GetPropertyValue(properties, propertyName));
+        if (!string.IsNullOrWhiteSpace(fromClr)) return fromClr;
+
+        // Then try identifier/indexer access.
+        string fromIdent = ConvertPropertyValueToText(GetPropertyValueByIdent(properties, propertyName));
+        if (!string.IsNullOrWhiteSpace(fromIdent)) return fromIdent;
+
+        // Some EPLAN versions report Exists(name)=false for valid aliases; treat as advisory only.
         if (!PropertyExistsByIdentName(properties, propertyName)) return string.Empty;
-            return ConvertPropertyValueToText(GetPropertyValue(properties, propertyName));
+
+        return string.Empty;
+    }
+
+    private static object GetLocationPropertyValueObject(object location, string propertyName)
+    {
+        if (location == null || string.IsNullOrWhiteSpace(propertyName)) return null;
+
+        object direct = GetPropertyValue(location, propertyName);
+        if (direct != null) return direct;
+
+        object properties = GetPropertyValue(location, "Properties");
+        if (properties == null) return null;
+
+        object fromClr = GetPropertyValue(properties, propertyName);
+        if (fromClr != null) return fromClr;
+
+        object fromIdent = GetPropertyValueByIdent(properties, propertyName);
+        if (fromIdent != null) return fromIdent;
+
+        return null;
+    }
+
+    private static string GetRawPropertyValueText(object value)
+    {
+        if (value == null) return string.Empty;
+
+        string direct = SafeText(value);
+        if (!string.IsNullOrWhiteSpace(direct) && direct.Contains("@") && direct.Contains(";"))
+            return direct;
+
+        object inner = GetPropertyValue(value, "Value");
+        if (inner != null && !ReferenceEquals(inner, value))
+        {
+            string innerRaw = GetRawPropertyValueText(inner);
+            if (!string.IsNullOrWhiteSpace(innerRaw)) return innerRaw;
+        }
+
+        object mls = TryGetMultiLangStringValue(value);
+        if (mls != null)
+        {
+            string internalString = SafeText(GetPropertyValue(mls, "InternalString"));
+            if (!string.IsNullOrWhiteSpace(internalString)) return internalString;
+
+            MethodInfo getAsString = FindMethod(mls.GetType(), "GetAsString", Type.EmptyTypes);
+            if (getAsString != null)
+            {
+                try
+                {
+                    string raw = SafeText(getAsString.Invoke(mls, new object[0]));
+                    if (!string.IsNullOrWhiteSpace(raw)) return raw;
+                }
+                catch { }
+            }
+        }
+
+        return ConvertPropertyValueToText(value);
     }
 
     private static string ConvertPropertyValueToText(object value)
@@ -1311,6 +1612,9 @@ public class ManageStructureDescriptions_Extension
                 object mls = toMls.Invoke(value, new object[0]);
                 if (mls != null)
                 {
+                    string displayText = TryGetMlsDisplayText(mls, PREFERRED_LOCALE);
+                    if (!string.IsNullOrWhiteSpace(displayText)) return displayText;
+
                     string mlsText = SafeText(mls);
                     if (!string.IsNullOrWhiteSpace(mlsText)) return mlsText;
 
@@ -1327,6 +1631,50 @@ public class ManageStructureDescriptions_Extension
         }
 
         return direct;
+    }
+
+    private static string TryGetMlsDisplayText(object mls, string locale)
+    {
+        if (mls == null) return string.Empty;
+
+        object language = TryCreateIsoLanguage(locale);
+        if (language != null)
+        {
+            MethodInfo getStringToDisplay = FindMethod(mls.GetType(), "GetStringToDisplay", new[] { language.GetType() });
+            if (getStringToDisplay != null)
+            {
+                try
+                {
+                    string text = SafeText(getStringToDisplay.Invoke(mls, new[] { language }));
+                    if (!string.IsNullOrWhiteSpace(text)) return text;
+                }
+                catch { }
+            }
+
+            MethodInfo getString = FindMethod(mls.GetType(), "GetString", new[] { language.GetType() });
+            if (getString != null)
+            {
+                try
+                {
+                    string text = SafeText(getString.Invoke(mls, new[] { language }));
+                    if (!string.IsNullOrWhiteSpace(text)) return text;
+                }
+                catch { }
+            }
+        }
+
+        MethodInfo getAsString = FindMethod(mls.GetType(), "GetAsString", Type.EmptyTypes);
+        if (getAsString != null)
+        {
+            try
+            {
+                string raw = SafeText(getAsString.Invoke(mls, new object[0]));
+                return DecodeLocalizedValue(raw, locale);
+            }
+            catch { }
+        }
+
+        return string.Empty;
     }
 
     private static string InferStructureTypeForLocation(object location, string rawName, string fallback)
@@ -1417,12 +1765,32 @@ public class ManageStructureDescriptions_Extension
 
     private static string GetEffectiveLocationDescription(object location, string code, string structureType, Dictionary<string, string> fnMap, Dictionary<string, string> typeAwareMap)
     {
+        string locale, sourcePropertyName;
+        return GetEffectiveLocationDescription(location, code, structureType, fnMap, typeAwareMap, out locale, out sourcePropertyName);
+    }
+
+    private static string GetEffectiveLocationDescription(object location, string code, string structureType, Dictionary<string, string> fnMap, Dictionary<string, string> typeAwareMap, out string locale)
+    {
+        string sourcePropertyName;
+        return GetEffectiveLocationDescription(location, code, structureType, fnMap, typeAwareMap, out locale, out sourcePropertyName);
+    }
+
+    private static string GetEffectiveLocationDescription(object location, string code, string structureType, Dictionary<string, string> fnMap, Dictionary<string, string> typeAwareMap, out string locale, out string sourcePropertyName)
+    {
+        locale = string.Empty;
+        sourcePropertyName = string.Empty;
+
         // Try structure-type-specific property names first.
         string[] candidates = GetDescriptionPropertyNames(structureType);
         foreach (string prop in candidates)
         {
-            string value = GetLocationProperty(location, prop);
-            if (!string.IsNullOrWhiteSpace(value)) return DecodeLocalizedValue(value, PREFERRED_LOCALE);
+            string rawValue = GetRawPropertyValueText(GetLocationPropertyValueObject(location, prop));
+            if (!string.IsNullOrWhiteSpace(rawValue))
+            {
+                locale = DetectDisplayedLocale(rawValue, PREFERRED_LOCALE);
+                sourcePropertyName = prop;
+                return DecodeLocalizedValue(rawValue, PREFERRED_LOCALE);
+            }
         }
 
         // Strict typed fallback from project objects (page/function properties): key is structureType + normalized code.
@@ -1431,10 +1799,34 @@ public class ManageStructureDescriptions_Extension
             string typed;
             string key = structureType + NormalizeCode(code);
             if (typeAwareMap.TryGetValue(key, out typed) && !string.IsNullOrWhiteSpace(typed))
+            {
+                locale = "mapped/unknown";
+                sourcePropertyName = string.Empty;
                 return typed;
+            }
         }
 
         // No cross-hierarchy fallback to avoid pulling descriptions from unrelated structure types.
+        return string.Empty;
+    }
+
+    private static string GetPreferredDirectDescriptionProperty(object location, string structureType)
+    {
+        if (location == null || string.IsNullOrWhiteSpace(structureType)) return string.Empty;
+
+        foreach (string prop in GetDescriptionPropertyNames(structureType))
+        {
+            object value = GetLocationPropertyValueObject(location, prop);
+            string raw = GetRawPropertyValueText(value);
+            if (!string.IsNullOrWhiteSpace(raw)) return prop;
+        }
+
+        foreach (string prop in GetWritableDescriptionPropertyNames(structureType))
+        {
+            object value = GetLocationPropertyValueObject(location, prop);
+            if (value != null) return prop;
+        }
+
         return string.Empty;
     }
 
@@ -1502,10 +1894,10 @@ public class ManageStructureDescriptions_Extension
     {
         if (map == null || properties == null || string.IsNullOrWhiteSpace(structureType)) return;
 
-        string code = NormalizeCode(SafeText(GetPropertyValue(properties, codeField)));
+        string code = NormalizeCode(GetPropertiesPropertyText(properties, codeField));
         if (string.IsNullOrWhiteSpace(code)) return;
 
-        string desc = DecodeLocalizedValue(SafeText(GetPropertyValue(properties, descrField)), PREFERRED_LOCALE);
+        string desc = DecodeLocalizedValue(GetPropertiesPropertyText(properties, descrField), PREFERRED_LOCALE);
         if (string.IsNullOrWhiteSpace(desc)) return;
 
         string key = structureType + code;
@@ -1516,83 +1908,22 @@ public class ManageStructureDescriptions_Extension
 
     private static string[] GetDescriptionPropertyNames(string structureType)
     {
-        // Return property name candidates based on structure type.
-        // Most common first so the fastest match wins.
-        if (structureType == "++")
-            {
-                // Place/Installation hierarchy description properties (DESIGNATION_PLACEOFINSTALLATION_DESCR)
-                return new[]
-                {
-                    "DESIGNATION_PLACEOFINSTALLATION_DESCR",           // Main installation site description
-                    "DESIGNATION_FULLPLACEOFINSTALLATION_DESCR",       // Full installation site description
-                    "DESIGNATION_SUBPLACEOFINSTALLATION1_DESCR",
-                    "DESIGNATION_SUBPLACEOFINSTALLATION2_DESCR",
-                    "DESIGNATION_SUBPLACEOFINSTALLATION3_DESCR",
-                    "DESIGNATION_SUBPLACEOFINSTALLATION4_DESCR",
-                    "DESIGNATION_SUBPLACEOFINSTALLATION5_DESCR",
-                    "DESIGNATION_SUBPLACEOFINSTALLATION6_DESCR",
-                    "DESIGNATION_SUBPLACEOFINSTALLATION7_DESCR",
-                    "DESIGNATION_SUBPLACEOFINSTALLATION8_DESCR"
-                };
-            }
-        else if (structureType == "=")
-            {
-                // Plant/Functional hierarchy description properties (DESIGNATION_PLANT_DESCR)
-                return new[]
-                {
-                    "DESIGNATION_PLANT_DESCR",                         // Main plant/function designation description
-                    "DESIGNATION_FULLPLANT_DESCR",                     // Full plant description
-                    "DESIGNATION_FUNCTIONALASSIGNMENT_DESCR",          // Functional assignment description
-                    "DESIGNATION_FULLFUNCTIONALASSIGNMENT_DESCR",      // Full functional assignment description
-                    "LOCATION_DESCRIPTION",                            // Some projects store structure text here
-                    "LOCATION_DESCRIPTION_2"
-                };
-            }
-        else if (structureType == "&")
-            {
-                // Document/DOCTYPE hierarchy description properties
-                return new[]
-                {
-                    "DESIGNATION_DOCTYPE_DESCR",                       // Document type description
-                    "DESIGNATION_FULLDOCTYPE_DESCR",                   // Full document type description
-                    "DESIGNATION_DOCUMENTTYPE_DESCR",
-                    "DESIGNATION_FULLDOCUMENTTYPE_DESCR",
-                    "LOCATION_DESCRIPTION",                            // Some projects store document text here
-                    "LOCATION_DESCRIPTION_2"
-                };
-            }
-        else
-            {
-                // Location (+) hierarchy description properties (LOCATION_DESCRIPTION)
-                // This is the DEFAULT and most common - uses LOCATION_DESCRIPTION on LocationPropertyList
-                return new[]
-                {
-                    "LOCATION_DESCRIPTION",                            // Primary structure description
-                    "LOCATION_DESCRIPTION_2",                          // Structure description 2
-                    "LOCATION_DESCRIPTION_3",                          // Structure description 3
-                    "LOCATION_DESCRIPTION_SUPPLEMENTARYFIELD",         // Supplementary field
-                    "DESIGNATION_LOCATION_DESCR",                      // Designation description (fallback)
-                    "DESIGNATION_FULLLOCATION_DESCR",
-                    "DESIGNATION_SUBLOCATION1_DESCR",
-                    "DESIGNATION_SUBLOCATION2_DESCR",
-                    "DESIGNATION_SUBLOCATION3_DESCR"
-                };
-            }
+        StructureDescriptionSpec spec = GetStructureSpec(structureType);
+        return spec != null ? spec.ReadCandidates : new string[0];
     }
 
     private static string[] GetWritableDescriptionPropertyNames(string structureType)
     {
-        // Ordered by preferred then fallback write targets.
-            // CRITICAL: Each hierarchy type has different writable properties on LocationPropertyList
-            // Do NOT mix them up - Place/Installation must use DESIGNATION_PLACEOFINSTALLATION_DESCR, etc.
-        
-        if (structureType == "++")
-                return new[] { "DESIGNATION_PLACEOFINSTALLATION_DESCR", "DESIGNATION_FULLPLACEOFINSTALLATION_DESCR", "DESIGNATION_SUBPLACEOFINSTALLATION1_DESCR" };
-        if (structureType == "=")
-            return new[] { "DESIGNATION_PLANT_DESCR", "DESIGNATION_FULLPLANT_DESCR", "DESIGNATION_FUNCTIONALASSIGNMENT_DESCR", "DESIGNATION_FULLFUNCTIONALASSIGNMENT_DESCR", "LOCATION_DESCRIPTION", "LOCATION_DESCRIPTION_2" };
-        if (structureType == "&")
-            return new[] { "DESIGNATION_DOCTYPE_DESCR", "DESIGNATION_FULLDOCTYPE_DESCR", "DESIGNATION_DOCUMENTTYPE_DESCR", "DESIGNATION_FULLDOCUMENTTYPE_DESCR", "LOCATION_DESCRIPTION", "LOCATION_DESCRIPTION_2" };
-            return new[] { "LOCATION_DESCRIPTION", "LOCATION_DESCRIPTION_2", "LOCATION_DESCRIPTION_3", "DESIGNATION_LOCATION_DESCR", "DESIGNATION_FULLLOCATION_DESCR" };
+        StructureDescriptionSpec spec = GetStructureSpec(structureType);
+        return spec != null ? spec.WriteCandidates : new string[0];
+    }
+
+    private static StructureDescriptionSpec GetStructureSpec(string structureType)
+    {
+        if (string.IsNullOrWhiteSpace(structureType)) return null;
+        StructureDescriptionSpec spec;
+        if (STRUCTURE_SPECS.TryGetValue(structureType, out spec)) return spec;
+        return null;
     }
 
     private static Dictionary<string, string> BuildFunctionDescriptionMap(object project)
@@ -1610,7 +1941,9 @@ public class ManageStructureDescriptions_Extension
                 // Page-level mappings help for document type and high-level records not present in function props.
                 TryMapDesignationDescription(map, pageProps, "DESIGNATION_DOCTYPE", "DESIGNATION_DOCTYPE_DESCR");
                 TryMapDesignationDescription(map, pageProps, "DESIGNATION_PLANT", "DESIGNATION_PLANT_DESCR");
+                TryMapDesignationDescription(map, pageProps, "DESIGNATION_FULLPLANT", "DESIGNATION_FULLPLANT_DESCR");
                 TryMapDesignationDescription(map, pageProps, "DESIGNATION_FUNCTIONALASSIGNMENT", "DESIGNATION_FUNCTIONALASSIGNMENT_DESCR");
+                TryMapDesignationDescription(map, pageProps, "DESIGNATION_FULLFUNCTIONALASSIGNMENT", "DESIGNATION_FULLFUNCTIONALASSIGNMENT_DESCR");
                 TryMapDesignationDescription(map, pageProps, "DESIGNATION_PLACEOFINSTALLATION", "DESIGNATION_PLACEOFINSTALLATION_DESCR");
                 TryMapDesignationDescription(map, pageProps, "DESIGNATION_LOCATION", "DESIGNATION_LOCATION_DESCR");
             }
@@ -1635,7 +1968,9 @@ public class ManageStructureDescriptions_Extension
 
                 // Function (=)
                 TryMapDesignationDescription(map, props, "DESIGNATION_PLANT", "DESIGNATION_PLANT_DESCR");
+                TryMapDesignationDescription(map, props, "DESIGNATION_FULLPLANT", "DESIGNATION_FULLPLANT_DESCR");
                 TryMapDesignationDescription(map, props, "DESIGNATION_FUNCTIONALASSIGNMENT", "DESIGNATION_FUNCTIONALASSIGNMENT_DESCR");
+                TryMapDesignationDescription(map, props, "DESIGNATION_FULLFUNCTIONALASSIGNMENT", "DESIGNATION_FULLFUNCTIONALASSIGNMENT_DESCR");
 
                 // Document type (&)
                 TryMapDesignationDescription(map, props, "DESIGNATION_DOCTYPE", "DESIGNATION_DOCTYPE_DESCR");
@@ -1647,12 +1982,25 @@ public class ManageStructureDescriptions_Extension
     private static void TryMapDesignationDescription(Dictionary<string, string> map, object properties, string codeField, string descrField)
     {
         if (map == null || properties == null) return;
-        string code = NormalizeCode(SafeText(GetPropertyValue(properties, codeField)));
+        string code = NormalizeCode(GetPropertiesPropertyText(properties, codeField));
         if (string.IsNullOrWhiteSpace(code)) return;
-        string desc = DecodeLocalizedValue(SafeText(GetPropertyValue(properties, descrField)), PREFERRED_LOCALE);
+        string desc = DecodeLocalizedValue(GetPropertiesPropertyText(properties, descrField), PREFERRED_LOCALE);
         if (string.IsNullOrWhiteSpace(desc)) return;
         string existing;
         if (!map.TryGetValue(code, out existing) || desc.Length > existing.Length) map[code] = desc;
+    }
+
+    private static string GetPropertiesPropertyText(object properties, string propertyName)
+    {
+        if (properties == null || string.IsNullOrWhiteSpace(propertyName)) return string.Empty;
+
+        string fromClr = ConvertPropertyValueToText(GetPropertyValue(properties, propertyName));
+        if (!string.IsNullOrWhiteSpace(fromClr)) return fromClr;
+
+        string fromIdent = ConvertPropertyValueToText(GetPropertyValueByIdent(properties, propertyName));
+        if (!string.IsNullOrWhiteSpace(fromIdent)) return fromIdent;
+
+        return string.Empty;
     }
 
     private static string GetDescriptionFromCrossReferencedObjects(object location)
@@ -1731,10 +2079,13 @@ public class ManageStructureDescriptions_Extension
     private static ApplyRunResult ApplyStructureDescriptions(object project, List<LocatedObject> locations,
         Dictionary<string, string> fnMap,
         Dictionary<string, string> typeAwareMap,
-        Dictionary<string, KeyValuePair<string, Dictionary<string, string>>> selectedByCode)
+        Dictionary<string, ApplySelection> selectedByCode,
+        Action<int, int, string> progressCallback,
+        Func<bool> cancellationRequested)
     {
         var result = new ApplyRunResult();
         if (project == null || locations == null || selectedByCode == null || selectedByCode.Count == 0) return result;
+        int totalRows = selectedByCode.Count;
 
         var locationByCode = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         foreach (LocatedObject located in locations)
@@ -1752,6 +2103,8 @@ public class ManageStructureDescriptions_Extension
             if (!locationByCode.ContainsKey(key)) locationByCode[key] = loc;
         }
 
+        Dictionary<string, List<WritableDescriptionTarget>> writableIndex = null;
+
         object lockingStep = null;
         try
         {
@@ -1762,8 +2115,21 @@ public class ManageStructureDescriptions_Extension
 
         try
         {
+            int processed = 0;
             foreach (var entry in selectedByCode)
             {
+                processed++;
+                if (progressCallback != null)
+                {
+                    try { progressCallback(processed, totalRows, "Applying " + entry.Key + "..."); } catch { }
+                }
+
+                if (cancellationRequested != null && cancellationRequested())
+                {
+                    result.Cancelled = true;
+                    break;
+                }
+
                 string prefixedCode = entry.Key;
                 string structureType;
                 string code;
@@ -1773,8 +2139,9 @@ public class ManageStructureDescriptions_Extension
                     result.StatusByCode[prefixedCode] = "Error: invalid identifier";
                     continue;
                 }
-                string expected = entry.Value.Key;
-                Dictionary<string, string> allTranslations = entry.Value.Value;
+                string expected = entry.Value.ExpectedDescription;
+                Dictionary<string, string> allTranslations = entry.Value.Translations;
+                string sourcePropertyName = entry.Value.SourcePropertyName;
                 result.Selected++;
 
                 object location;
@@ -1796,8 +2163,11 @@ public class ManageStructureDescriptions_Extension
                 result.Attempted++;
                 try
                 {
-                    string current = GetEffectiveLocationDescription(location, code, structureType, fnMap, typeAwareMap);
+                    string currentLocale;
+                    string resolvedSourcePropertyName;
+                    string current = GetEffectiveLocationDescription(location, code, structureType, fnMap, typeAwareMap, out currentLocale, out resolvedSourcePropertyName);
                     result.CurrentByCode[prefixedCode] = current;
+                    result.CurrentLocaleByCode[prefixedCode] = currentLocale;
 
                     if (string.Equals(current, expected, StringComparison.OrdinalIgnoreCase))
                     {
@@ -1806,42 +2176,22 @@ public class ManageStructureDescriptions_Extension
                         continue;
                     }
 
-                    string lockError;
-                    if (!TryLockObject(location, out lockError))
-                    {
-                        result.Errors++;
-                        result.StatusByCode[prefixedCode] = "Error: " + lockError;
-                        continue;
-                    }
-
                     bool changed = false;
                     string lastLocError = null;
-                    if (allTranslations != null && allTranslations.Count > 0)
-                    {
-                        foreach (var locKv in allTranslations)
-                        {
-                            string locErr = SetLocationDescription(location, locKv.Value, locKv.Key, structureType);
-                            if (locErr != null) lastLocError = locErr;
-                            if (locErr == null) changed = true;
-                        }
-                    }
-                    else
-                    {
-                        string locErr = SetLocationDescription(location, expected, PREFERRED_LOCALE, structureType);
-                        if (locErr != null) lastLocError = locErr;
-                        if (locErr == null) changed = true;
-                    }
-
-                    if (APPLY_UPDATE_FUNCTION_DESCRIPTIONS)
-                    {
-                        if (UpdateFunctionDescriptionsForCode(project, code, expected, PREFERRED_LOCALE)) changed = true;
-                    }
+                    string effectiveSourcePropertyName = !string.IsNullOrWhiteSpace(sourcePropertyName) ? sourcePropertyName : resolvedSourcePropertyName;
+                    string locErr = SetLocationDescription(project, writableIndex, location, code, expected, PREFERRED_LOCALE, structureType, effectiveSourcePropertyName);
+                    if (locErr != null) lastLocError = locErr;
+                    if (locErr == null) changed = true;
 
                     if (changed)
                     {
                         result.Updated++;
                         result.StatusByCode[prefixedCode] = "Updated";
-                        result.CurrentByCode[prefixedCode] = expected;
+                        string refreshedLocale;
+                        string refreshedSourcePropertyName;
+                        string refreshed = GetEffectiveLocationDescription(location, code, structureType, null, null, out refreshedLocale, out refreshedSourcePropertyName);
+                        result.CurrentByCode[prefixedCode] = string.IsNullOrWhiteSpace(refreshed) ? expected : refreshed;
+                        result.CurrentLocaleByCode[prefixedCode] = refreshedLocale;
                     }
                     else
                     {
@@ -1866,83 +2216,136 @@ public class ManageStructureDescriptions_Extension
         return result;
     }
 
-    private static string SetLocationDescription(object locationObj, string text, string locale, string structureType)
+    private static string SetLocationDescription(object project, Dictionary<string, List<WritableDescriptionTarget>> writableIndex, object locationObj, string code, string text, string locale, string structureType, string sourcePropertyName)
     {
+        if (project == null) return "project is null";
         if (locationObj == null) return "locationObj is null";
+        if (string.IsNullOrWhiteSpace(code)) return "code is empty";
         try
         {
-            object properties = GetPropertyValue(locationObj, "Properties");
-            if (properties == null) return "Location.Properties is null";
+            if (string.IsNullOrWhiteSpace(sourcePropertyName))
+                return "No single source property identified for structure type " + structureType + " and code " + code;
 
-            string[] propertyNames = GetWritableDescriptionPropertyNames(structureType);
-            PropertyInfo clrProp = null;
-            string propertyName = null;
-            foreach (string candidate in propertyNames)
-            {
-                PropertyInfo pi = FindProperty(properties.GetType(), candidate, requireWritable: false);
-                if (pi == null) continue;
-                propertyName = candidate;
-                clrProp = pi;
-                break;
-            }
-            if (clrProp == null) return "No writable description CLR property for structure type " + structureType;
-
-            object propValue = null;
-            try { propValue = clrProp.GetValue(properties, null); }
-            catch (Exception ex) { return "Read LOCATION_DESCRIPTION: " + ex.Message; }
-
-            string mlsValue = locale + "@" + text + ";";
-
-            if (propValue != null)
-            {
-                MethodInfo toMls = FindMethod(propValue.GetType(), "ToMultiLangString", Type.EmptyTypes);
-                if (toMls != null)
-                {
-                    object mls = null;
-                    try { mls = toMls.Invoke(propValue, new object[0]); } catch { }
-                    if (mls != null && TrySetMlsLanguageString(mls, locale, text))
-                    {
-                        MethodInfo setMls = FindMethod(propValue.GetType(), "Set", new[] { mls.GetType() });
-                        if (setMls != null)
-                            try { setMls.Invoke(propValue, new object[] { mls }); return null; }
-                            catch { }
-                    }
-                }
-            }
-
-            if (propValue != null)
-            {
-                MethodInfo setPVStr = FindMethod(propValue.GetType(), "Set", new[] { typeof(string) });
-                if (setPVStr != null)
-                    try { setPVStr.Invoke(propValue, new object[] { mlsValue }); return null; }
-                    catch (Exception ex)
-                    {
-                        Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
-                        return "PropertyValue.Set(String): " + inner.Message;
-                    }
-            }
-
-            object fallbackMls = null;
-            if (propValue != null)
-            {
-                MethodInfo toMls2 = FindMethod(propValue.GetType(), "ToMultiLangString", Type.EmptyTypes);
-                if (toMls2 != null) try { fallbackMls = toMls2.Invoke(propValue, new object[0]); } catch { }
-            }
-            if (fallbackMls == null) fallbackMls = CreateFreshMls();
-            if (fallbackMls == null) return "Could not obtain MultiLangString";
-
-            MethodInfo setAsStr = FindMethod(fallbackMls.GetType(), "SetAsString", new[] { typeof(string) });
-            if (setAsStr == null) return "No SetAsString on " + fallbackMls.GetType().Name;
-            try { setAsStr.Invoke(fallbackMls, new object[] { mlsValue }); } catch (Exception ex) { return "SetAsString: " + ex.Message; }
-
-            if (propValue != null)
-            {
-                MethodInfo setMls2 = FindMethod(propValue.GetType(), "Set", new[] { fallbackMls.GetType() });
-                if (setMls2 != null) try { setMls2.Invoke(propValue, new object[] { fallbackMls }); } catch (Exception ex) { return "PropertyValue.Set(MLS): " + ex.Message; }
-            }
-            return null;
+            string directError;
+            if (TrySetLocationDescriptionDirect(locationObj, structureType, text, locale, sourcePropertyName, out directError))
+                return null;
+            return directError;
         }
         catch (Exception ex) { return "Unexpected: " + ex.Message; }
+    }
+
+    private static bool TrySetLocationDescriptionDirect(object locationObj, string structureType, string text, string locale, string preferredPropertyName, out string error)
+    {
+        error = string.Empty;
+        if (locationObj == null) { error = "locationObj is null"; return false; }
+
+        string lockError;
+        if (!TryLockObject(locationObj, out lockError))
+        {
+            error = lockError;
+            return false;
+        }
+
+        object properties = GetPropertyValue(locationObj, "Properties");
+        if (properties == null)
+        {
+            error = "Location.Properties is null";
+            return false;
+        }
+
+        string[] propertyNames = GetWritableDescriptionPropertyNames(structureType);
+        if (propertyNames == null || propertyNames.Length == 0)
+        {
+            error = "No writable description property list for structure type " + structureType;
+            return false;
+        }
+
+        string desired = (text ?? string.Empty).Trim();
+        string lastError = string.Empty;
+        var attemptedFields = new List<string>();
+        var orderedPropertyNames = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(preferredPropertyName))
+            orderedPropertyNames.Add(preferredPropertyName);
+        else
+        {
+            foreach (string candidate in propertyNames)
+            {
+                if (string.IsNullOrWhiteSpace(candidate)) continue;
+                if (!orderedPropertyNames.Contains(candidate)) orderedPropertyNames.Add(candidate);
+            }
+        }
+
+        foreach (string candidate in orderedPropertyNames)
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            if (!attemptedFields.Contains(candidate)) attemptedFields.Add(candidate);
+
+            string writeError;
+            if (!TryWriteDescriptionProperty(locationObj, properties, candidate, desired, locale, out writeError))
+            {
+                // "property not available" just means try next candidate.
+                if (!string.IsNullOrWhiteSpace(writeError) &&
+                    writeError.IndexOf("property not available", StringComparison.OrdinalIgnoreCase) < 0)
+                    lastError = candidate + ": " + writeError;
+                continue;
+            }
+
+            // Verify using the same read channel used by validation/current display.
+            string persisted = DecodeLocalizedValue(GetLocationProperty(locationObj, candidate), locale).Trim();
+            if (string.Equals(persisted, desired, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            // Accept success when setter worked but readback is empty due to delayed refresh; keep trying others.
+            lastError = candidate + ": write succeeded but readback did not match";
+        }
+
+        if (string.IsNullOrWhiteSpace(lastError))
+            lastError = "No direct writable description property available on location for structure type " + structureType;
+        if (attemptedFields.Count > 0)
+            lastError += " (attempted: " + string.Join(", ", attemptedFields.ToArray()) + ")";
+
+        error = lastError;
+        return false;
+    }
+
+    private static Dictionary<string, List<WritableDescriptionTarget>> BuildWritableDescriptionIndexForLocationKey(object locationObj, string structureType, string code)
+    {
+        var index = new Dictionary<string, List<WritableDescriptionTarget>>(StringComparer.OrdinalIgnoreCase);
+        if (locationObj == null || string.IsNullOrWhiteSpace(structureType) || string.IsNullOrWhiteSpace(code)) return index;
+
+        IndexOwnerWritableTargetsForKey(index, locationObj, GetPropertyValue(locationObj, "Properties"), structureType, code);
+
+        object crossReferenced = GetPropertyValue(locationObj, "CrossReferencedObjectsAll");
+        Array objects = crossReferenced as Array;
+        if (objects == null || objects.Length == 0) return index;
+
+        foreach (object obj in objects)
+        {
+            if (obj == null) continue;
+            IndexOwnerWritableTargetsForKey(index, obj, GetPropertyValue(obj, "Properties"), structureType, code);
+        }
+
+        return index;
+    }
+
+    private static bool TryWriteDescriptionProperty(object owner, object properties, string propertyName, string text, string locale, out string error)
+    {
+        error = string.Empty;
+        if (string.IsNullOrWhiteSpace(propertyName))
+        {
+            error = "propertyName missing";
+            return false;
+        }
+
+        object directValue = owner != null ? GetPropertyValue(owner, propertyName) : null;
+        if (directValue != null)
+        {
+            if (TryWriteDescriptionValue(directValue, text, locale, out error))
+                return true;
+        }
+
+        return TryWriteDescriptionPropertyByIdent(properties, propertyName, text, locale, out error);
     }
 
     private static bool TrySetMlsLanguageString(object mls, string locale, string text)
@@ -1950,22 +2353,11 @@ public class ManageStructureDescriptions_Extension
         if (mls == null) return false;
         try
         {
-            Type langType = FindTypeInLoadedAssemblies("Eplan.EplApi.Base.ISOCode+Language");
-            if (langType != null)
+            object language = TryCreateIsoLanguage(locale);
+            if (language != null)
             {
-                object language = null;
-                ConstructorInfo ctor = langType.GetConstructor(new[] { typeof(string) });
-                if (ctor != null) try { language = ctor.Invoke(new object[] { locale }); } catch { }
-                if (language == null)
-                {
-                    MethodInfo parse = langType.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
-                    if (parse != null) try { language = parse.Invoke(null, new object[] { locale }); } catch { }
-                }
-                if (language != null)
-                {
-                    MethodInfo addStr = FindMethod(mls.GetType(), "AddString", new[] { langType, typeof(string) });
-                    if (addStr != null) try { addStr.Invoke(mls, new object[] { language, text ?? string.Empty }); return true; } catch { }
-                }
+                MethodInfo addStr = FindMethod(mls.GetType(), "AddString", new[] { language.GetType(), typeof(string) });
+                if (addStr != null) try { addStr.Invoke(mls, new object[] { language, text ?? string.Empty }); return true; } catch { }
             }
         }
         catch { }
@@ -1980,31 +2372,148 @@ public class ManageStructureDescriptions_Extension
     private static bool SetDescriptionProperty(object properties, string propertyName, string text, string locale)
     {
         if (properties == null || string.IsNullOrEmpty(propertyName)) return false;
-        if (!PropertyExistsByIdentName(properties, propertyName)) return false;
-        PropertyInfo prop = FindProperty(properties.GetType(), propertyName, requireWritable: true);
-        if (prop == null || !prop.CanWrite) return false;
-        try
-        {
-            object propValue = prop.GetValue(properties, null);
-            if (propValue != null)
-            {
-                object mls = null;
-                PropertyInfo valProp = FindProperty(propValue.GetType(), "Value", requireWritable: false);
-                if (valProp != null) mls = valProp.GetValue(propValue, null);
-                if (mls == null) mls = propValue;
-                if (TrySetMlsLocale(mls, locale, text)) { try { prop.SetValue(properties, propValue, null); } catch { } return true; }
+        string err;
+        return TryWriteDescriptionPropertyByIdent(properties, propertyName, text, locale, out err);
+    }
 
-                string currentRaw = propValue.ToString();
-                string newRaw = BuildLocalizedValue(currentRaw, text, locale);
-                if (!string.Equals(currentRaw, newRaw, StringComparison.Ordinal))
-                {
-                    ConstructorInfo ctor2 = propValue.GetType().GetConstructor(new[] { typeof(string) });
-                    if (ctor2 != null) { prop.SetValue(properties, ctor2.Invoke(new object[] { newRaw }), null); return true; }
-                }
-            }
+    private static bool TryWriteDescriptionPropertyByIdent(object properties, string propertyName, string text, string locale, out string error)
+    {
+        error = string.Empty;
+        if (properties == null || string.IsNullOrWhiteSpace(propertyName)) { error = "properties/propertyName missing"; return false; }
+        object propValue = GetPropertyValueByIdent(properties, propertyName);
+        if (propValue == null)
+        {
+            if (!PropertyExistsByIdentName(properties, propertyName)) { error = "property not available"; return false; }
+            error = "property value not accessible";
             return false;
         }
-        catch { return false; }
+
+        return TryWriteDescriptionValue(propValue, text, locale, out error);
+    }
+
+    private static bool TryWriteDescriptionValue(object propValue, string text, string locale, out string error)
+    {
+        error = string.Empty;
+        if (propValue == null) { error = "property value not accessible"; return false; }
+
+        string targetLocale = string.IsNullOrWhiteSpace(locale) ? PREFERRED_LOCALE : locale;
+        string currentRaw = ConvertPropertyValueToText(propValue);
+        string mlsValue = BuildLocalizedValue(currentRaw, text, targetLocale);
+
+        // Preferred path: write the internal localized-string form directly.
+        // For this repo we treat en_US@Description; as the canonical format for structure descriptions.
+        MethodInfo setPVStr = FindMethod(propValue.GetType(), "Set", new[] { typeof(string) });
+        if (setPVStr != null)
+        {
+            try
+            {
+                setPVStr.Invoke(propValue, new object[] { mlsValue });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                error = "PropertyValue.Set(String): " + inner.Message;
+            }
+        }
+
+        MethodInfo toMls = FindMethod(propValue.GetType(), "ToMultiLangString", Type.EmptyTypes);
+        if (toMls != null)
+        {
+            try
+            {
+                object mls = toMls.Invoke(propValue, new object[0]);
+                if (mls != null && TrySetMlsLanguageString(mls, targetLocale, text))
+                {
+                    MethodInfo setMls = FindMethod(propValue.GetType(), "Set", new[] { mls.GetType() });
+                    if (setMls != null)
+                    {
+                        setMls.Invoke(propValue, new object[] { mls });
+                        return true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                error = "PropertyValue.Set(MLS): " + inner.Message;
+            }
+        }
+
+        object fallbackMls = CreateFreshMls();
+        if (fallbackMls != null)
+        {
+            PropertyInfo internalString = fallbackMls.GetType().GetProperty("InternalString", BindingFlags.Instance | BindingFlags.Public);
+            MethodInfo setAsStr = FindMethod(fallbackMls.GetType(), "SetAsString", new[] { typeof(string) });
+            MethodInfo setMls2 = FindMethod(propValue.GetType(), "Set", new[] { fallbackMls.GetType() });
+            if (setMls2 != null)
+            {
+                try
+                {
+                    if (setAsStr != null)
+                    {
+                        setAsStr.Invoke(fallbackMls, new object[] { mlsValue });
+                    }
+                    else if (internalString != null && internalString.CanWrite)
+                    {
+                        internalString.SetValue(fallbackMls, mlsValue, null);
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException("fresh MultiLangString has no SetAsString/InternalString writer");
+                    }
+                    setMls2.Invoke(propValue, new object[] { fallbackMls });
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                    error = "PropertyValue.Set(MLS): " + inner.Message;
+                }
+            }
+        }
+
+        PropertyInfo valueProp = FindProperty(propValue.GetType(), "Value", requireWritable: true);
+        if (valueProp != null)
+        {
+            try
+            {
+                if (valueProp.PropertyType == typeof(string))
+                {
+                    valueProp.SetValue(propValue, mlsValue, null);
+                    return true;
+                }
+
+                object currentValue = GetPropertyValue(propValue, "Value");
+                if (currentValue != null && string.Equals(currentValue.GetType().FullName, "Eplan.EplApi.Base.MultiLangString", StringComparison.Ordinal))
+                {
+                    object cloned = currentValue;
+                    if (TrySetMlsLanguageString(cloned, targetLocale, text))
+                    {
+                        valueProp.SetValue(propValue, cloned, null);
+                        return true;
+                    }
+                }
+
+                if (string.Equals(valueProp.PropertyType.FullName, "Eplan.EplApi.Base.MultiLangString", StringComparison.Ordinal))
+                {
+                    object freshValueMls = CreateFreshMls();
+                    if (freshValueMls != null && TrySetMlsLanguageString(freshValueMls, targetLocale, text))
+                    {
+                        valueProp.SetValue(propValue, freshValueMls, null);
+                        return true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                error = "PropertyValue.Value: " + inner.Message;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(error)) error = "no supported setter on property value";
+        return false;
     }
 
     private static bool TrySetMlsLocale(object mls, string locale, string text)
@@ -2023,37 +2532,329 @@ public class ManageStructureDescriptions_Extension
         return false;
     }
 
-    private static bool UpdateFunctionDescriptionsForCode(object project, string code, string expected, string locale)
+    private static bool UpdateDesignationDescriptionsForCode(Dictionary<string, List<WritableDescriptionTarget>> writableIndex, string structureType, string code, string expected, string locale, out string error)
     {
+        error = string.Empty;
         bool changed = false;
-        if (project == null || string.IsNullOrWhiteSpace(code)) return false;
+
+        if (writableIndex == null) { error = "writable index is null"; return false; }
+        if (string.IsNullOrWhiteSpace(code)) { error = "code is empty"; return false; }
+
+        string key = BuildStructureCodeKey(structureType, code);
+        List<WritableDescriptionTarget> targets;
+        if (!writableIndex.TryGetValue(key, out targets) || targets == null || targets.Count == 0)
+        {
+            error = "No matching designation code field found for structure type " + structureType + " and code " + code;
+            return false;
+        }
+
+        string lastError = string.Empty;
+        var attemptedFields = new List<string>();
+        int processed = 0;
+        foreach (WritableDescriptionTarget target in targets)
+        {
+            if (target == null || target.Owner == null || target.Properties == null || string.IsNullOrWhiteSpace(target.DescriptionField))
+                continue;
+            if (!attemptedFields.Contains(target.DescriptionField)) attemptedFields.Add(target.DescriptionField);
+
+            string lockErr;
+            if (!TryLockObject(target.Owner, out lockErr))
+            {
+                if (!string.IsNullOrWhiteSpace(lockErr)) lastError = "lock failed: " + lockErr;
+                continue;
+            }
+
+            string writeErr;
+            if (TryWriteDescriptionPropertyByIdent(target.Properties, target.DescriptionField, expected, locale, out writeErr))
+                changed = true;
+            else if (!string.IsNullOrWhiteSpace(writeErr))
+                lastError = target.DescriptionField + ": " + writeErr;
+
+            processed++;
+            if (processed % 25 == 0)
+            {
+                try { Application.DoEvents(); } catch { }
+            }
+        }
+
+        if (changed) return true;
+        if (string.IsNullOrWhiteSpace(lastError))
+            error = "Matching designation code found but description write failed for structure type " + structureType;
+        else
+            error = lastError;
+        if (attemptedFields.Count > 0)
+            error += " (attempted: " + string.Join(", ", attemptedFields.ToArray()) + ")";
+
+        return false;
+    }
+
+    private static Dictionary<string, List<WritableDescriptionTarget>> BuildWritableDescriptionIndex(object project, List<LocatedObject> locations, Func<bool> cancellationRequested)
+    {
+        var index = new Dictionary<string, List<WritableDescriptionTarget>>(StringComparer.OrdinalIgnoreCase);
+        if (project == null && (locations == null || locations.Count == 0)) return index;
+
         object pagesObj = GetPropertyValue(project, "Pages");
         Array pages = pagesObj as Array;
-        if (pages == null || pages.Length == 0) return false;
-
-        string[] codeFields  = { "DESIGNATION_LOCATION","DESIGNATION_SUBLOCATION1","DESIGNATION_SUBLOCATION2","DESIGNATION_SUBLOCATION3","DESIGNATION_SUBLOCATION4","DESIGNATION_SUBLOCATION5","DESIGNATION_SUBLOCATION6","DESIGNATION_SUBLOCATION7","DESIGNATION_SUBLOCATION8","DESIGNATION_SUBLOCATION9" };
-        string[] descrFields = { "DESIGNATION_LOCATION_DESCR","DESIGNATION_SUBLOCATION1_DESCR","DESIGNATION_SUBLOCATION2_DESCR","DESIGNATION_SUBLOCATION3_DESCR","DESIGNATION_SUBLOCATION4_DESCR","DESIGNATION_SUBLOCATION5_DESCR","DESIGNATION_SUBLOCATION6_DESCR","DESIGNATION_SUBLOCATION7_DESCR","DESIGNATION_SUBLOCATION8_DESCR","DESIGNATION_SUBLOCATION9_DESCR" };
-
-        foreach (object page in pages)
+        int ownersProcessed = 0;
+        if (pages != null)
         {
-            object funcsObj = GetPropertyValue(page, "Functions");
-            Array functions = funcsObj as Array;
-            if (functions == null || functions.Length == 0) continue;
-            foreach (object func in functions)
+            foreach (object page in pages)
             {
-                object props = GetPropertyValue(func, "Properties");
-                if (props == null) continue;
-                for (int i = 0; i < codeFields.Length; i++)
+                if (cancellationRequested != null && cancellationRequested()) return index;
+                IndexOwnerWritableTargets(index, page, GetPropertyValue(page, "Properties"));
+                ownersProcessed++;
+
+                object funcsObj = GetPropertyValue(page, "Functions");
+                Array functions = funcsObj as Array;
+                if (functions != null)
                 {
-                    string funcCode = NormalizeCode(SafeText(GetPropertyValue(props, codeFields[i])));
-                    if (!string.Equals(funcCode, code, StringComparison.OrdinalIgnoreCase)) continue;
-                    string lockErr;
-                    if (!TryLockObject(func, out lockErr)) continue;
-                    if (SetDescriptionProperty(props, descrFields[i], expected, locale)) changed = true;
+                    foreach (object func in functions)
+                    {
+                        if (cancellationRequested != null && cancellationRequested()) return index;
+                        IndexOwnerWritableTargets(index, func, GetPropertyValue(func, "Properties"));
+                        ownersProcessed++;
+                        if (ownersProcessed % 100 == 0)
+                        {
+                            try { Application.DoEvents(); } catch { }
+                        }
+                    }
                 }
             }
         }
-        return changed;
+
+        // Also index the actual location objects shown in the validation grid.
+        // This restores writable targets that exist only on location-level property lists.
+        if (locations != null)
+        {
+            foreach (LocatedObject located in locations)
+            {
+                if (cancellationRequested != null && cancellationRequested()) return index;
+                if (located == null || located.LocationObject == null) continue;
+                IndexOwnerWritableTargets(index, located.LocationObject, GetPropertyValue(located.LocationObject, "Properties"));
+                ownersProcessed++;
+                if (ownersProcessed % 100 == 0)
+                {
+                    try { Application.DoEvents(); } catch { }
+                }
+            }
+        }
+
+        return index;
+    }
+
+    private static Dictionary<string, List<WritableDescriptionTarget>> BuildWritableDescriptionIndexForLocation(object locationObj)
+    {
+        var index = new Dictionary<string, List<WritableDescriptionTarget>>(StringComparer.OrdinalIgnoreCase);
+        if (locationObj == null) return index;
+
+        IndexOwnerWritableTargets(index, locationObj, GetPropertyValue(locationObj, "Properties"));
+
+        object crossReferenced = GetPropertyValue(locationObj, "CrossReferencedObjectsAll");
+        Array objects = crossReferenced as Array;
+        if (objects == null || objects.Length == 0) return index;
+
+        foreach (object obj in objects)
+        {
+            if (obj == null) continue;
+            IndexOwnerWritableTargets(index, obj, GetPropertyValue(obj, "Properties"));
+        }
+
+        return index;
+    }
+
+    private static Dictionary<string, List<WritableDescriptionTarget>> BuildWritableDescriptionIndexForStructureKey(object project, object locationObj, string structureType, string code)
+    {
+        var index = BuildWritableDescriptionIndexForLocation(locationObj);
+        if (project == null || string.IsNullOrWhiteSpace(structureType) || string.IsNullOrWhiteSpace(code))
+            return index;
+
+        string targetKey = BuildStructureCodeKey(structureType, code);
+        if (index.ContainsKey(targetKey)) return index;
+
+        object pagesObj = GetPropertyValue(project, "Pages");
+        Array pages = pagesObj as Array;
+        if (pages == null || pages.Length == 0) return index;
+
+        foreach (object page in pages)
+        {
+            if (page == null) continue;
+            IndexOwnerWritableTargetsForKey(index, page, GetPropertyValue(page, "Properties"), structureType, code);
+            if (index.ContainsKey(targetKey)) return index;
+
+            object funcsObj = GetPropertyValue(page, "Functions");
+            Array functions = funcsObj as Array;
+            if (functions == null || functions.Length == 0) continue;
+
+            foreach (object func in functions)
+            {
+                if (func == null) continue;
+                IndexOwnerWritableTargetsForKey(index, func, GetPropertyValue(func, "Properties"), structureType, code);
+                if (index.ContainsKey(targetKey)) return index;
+            }
+        }
+
+        return index;
+    }
+
+    private static void IndexOwnerWritableTargets(Dictionary<string, List<WritableDescriptionTarget>> index, object owner, object properties)
+    {
+        if (index == null || owner == null || properties == null) return;
+
+        foreach (string structureType in STRUCTURE_TYPES)
+        {
+            KeyValuePair<string, string>[] fields = GetDesignationFieldPairs(structureType);
+            if (fields == null || fields.Length == 0) continue;
+
+            foreach (var pair in fields)
+            {
+                string ownerCode = NormalizeCode(GetPropertiesPropertyText(properties, pair.Key));
+                if (string.IsNullOrWhiteSpace(ownerCode)) continue;
+
+                string key = BuildStructureCodeKey(structureType, ownerCode);
+                List<WritableDescriptionTarget> targets;
+                if (!index.TryGetValue(key, out targets))
+                {
+                    targets = new List<WritableDescriptionTarget>();
+                    index[key] = targets;
+                }
+
+                targets.Add(new WritableDescriptionTarget(owner, properties, pair.Value));
+            }
+        }
+    }
+
+    private static void IndexOwnerWritableTargetsForKey(Dictionary<string, List<WritableDescriptionTarget>> index, object owner, object properties, string structureType, string code)
+    {
+        if (index == null || owner == null || properties == null) return;
+        if (string.IsNullOrWhiteSpace(structureType) || string.IsNullOrWhiteSpace(code)) return;
+
+        string targetKey = BuildStructureCodeKey(structureType, code);
+        KeyValuePair<string, string>[] fields = GetDesignationFieldPairs(structureType);
+        if (fields == null || fields.Length == 0) return;
+
+        foreach (var pair in fields)
+        {
+            string ownerCode = NormalizeCode(GetPropertiesPropertyText(properties, pair.Key));
+            if (string.IsNullOrWhiteSpace(ownerCode)) continue;
+
+            string key = BuildStructureCodeKey(structureType, ownerCode);
+            if (!string.Equals(key, targetKey, StringComparison.OrdinalIgnoreCase)) continue;
+
+            List<WritableDescriptionTarget> targets;
+            if (!index.TryGetValue(key, out targets))
+            {
+                targets = new List<WritableDescriptionTarget>();
+                index[key] = targets;
+            }
+
+            targets.Add(new WritableDescriptionTarget(owner, properties, pair.Value));
+        }
+    }
+
+    private static string BuildStructureCodeKey(string structureType, string code)
+    {
+        return (structureType ?? string.Empty) + NormalizeCode(code);
+    }
+
+    private static KeyValuePair<string, string>[] GetDesignationFieldPairs(string structureType)
+    {
+        if (structureType == "=")
+            return new[]
+            {
+                new KeyValuePair<string, string>("DESIGNATION_PLANT", "DESIGNATION_PLANT_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_FUNCTIONALASSIGNMENT", "DESIGNATION_FUNCTIONALASSIGNMENT_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBFUNCTIONALASSIGNMENT1", "DESIGNATION_SUBFUNCTIONALASSIGNMENT1_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBFUNCTIONALASSIGNMENT2", "DESIGNATION_SUBFUNCTIONALASSIGNMENT2_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBFUNCTIONALASSIGNMENT3", "DESIGNATION_SUBFUNCTIONALASSIGNMENT3_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBFUNCTIONALASSIGNMENT4", "DESIGNATION_SUBFUNCTIONALASSIGNMENT4_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBFUNCTIONALASSIGNMENT5", "DESIGNATION_SUBFUNCTIONALASSIGNMENT5_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBFUNCTIONALASSIGNMENT6", "DESIGNATION_SUBFUNCTIONALASSIGNMENT6_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBFUNCTIONALASSIGNMENT7", "DESIGNATION_SUBFUNCTIONALASSIGNMENT7_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBFUNCTIONALASSIGNMENT8", "DESIGNATION_SUBFUNCTIONALASSIGNMENT8_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBFUNCTIONALASSIGNMENT9", "DESIGNATION_SUBFUNCTIONALASSIGNMENT9_DESCR")
+            };
+
+        if (structureType == "++")
+            return new[]
+            {
+                new KeyValuePair<string, string>("DESIGNATION_PLACEOFINSTALLATION", "DESIGNATION_PLACEOFINSTALLATION_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBPLACEOFINSTALLATION1", "DESIGNATION_SUBPLACEOFINSTALLATION1_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBPLACEOFINSTALLATION2", "DESIGNATION_SUBPLACEOFINSTALLATION2_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBPLACEOFINSTALLATION3", "DESIGNATION_SUBPLACEOFINSTALLATION3_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBPLACEOFINSTALLATION4", "DESIGNATION_SUBPLACEOFINSTALLATION4_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBPLACEOFINSTALLATION5", "DESIGNATION_SUBPLACEOFINSTALLATION5_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBPLACEOFINSTALLATION6", "DESIGNATION_SUBPLACEOFINSTALLATION6_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBPLACEOFINSTALLATION7", "DESIGNATION_SUBPLACEOFINSTALLATION7_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBPLACEOFINSTALLATION8", "DESIGNATION_SUBPLACEOFINSTALLATION8_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_SUBPLACEOFINSTALLATION9", "DESIGNATION_SUBPLACEOFINSTALLATION9_DESCR")
+            };
+
+        if (structureType == "&")
+            return new[]
+            {
+                new KeyValuePair<string, string>("DESIGNATION_DOCTYPE", "DESIGNATION_DOCTYPE_DESCR"),
+                new KeyValuePair<string, string>("DESIGNATION_DOCUMENTTYPE", "DESIGNATION_DOCUMENTTYPE_DESCR")
+            };
+
+        return new[]
+        {
+            new KeyValuePair<string, string>("DESIGNATION_LOCATION", "DESIGNATION_LOCATION_DESCR"),
+            new KeyValuePair<string, string>("DESIGNATION_SUBLOCATION1", "DESIGNATION_SUBLOCATION1_DESCR"),
+            new KeyValuePair<string, string>("DESIGNATION_SUBLOCATION2", "DESIGNATION_SUBLOCATION2_DESCR"),
+            new KeyValuePair<string, string>("DESIGNATION_SUBLOCATION3", "DESIGNATION_SUBLOCATION3_DESCR"),
+            new KeyValuePair<string, string>("DESIGNATION_SUBLOCATION4", "DESIGNATION_SUBLOCATION4_DESCR"),
+            new KeyValuePair<string, string>("DESIGNATION_SUBLOCATION5", "DESIGNATION_SUBLOCATION5_DESCR"),
+            new KeyValuePair<string, string>("DESIGNATION_SUBLOCATION6", "DESIGNATION_SUBLOCATION6_DESCR"),
+            new KeyValuePair<string, string>("DESIGNATION_SUBLOCATION7", "DESIGNATION_SUBLOCATION7_DESCR"),
+            new KeyValuePair<string, string>("DESIGNATION_SUBLOCATION8", "DESIGNATION_SUBLOCATION8_DESCR"),
+            new KeyValuePair<string, string>("DESIGNATION_SUBLOCATION9", "DESIGNATION_SUBLOCATION9_DESCR")
+        };
+    }
+
+    private static bool TryUpdateOwnerPropertiesForCode(
+        object owner,
+        object properties,
+        KeyValuePair<string, string>[] fields,
+        string code,
+        string expected,
+        string locale,
+        out bool matched,
+        out bool changed,
+        out string error)
+    {
+        matched = false;
+        changed = false;
+        error = string.Empty;
+
+        if (owner == null || properties == null || fields == null || fields.Length == 0 || string.IsNullOrWhiteSpace(code))
+            return false;
+
+        foreach (var pair in fields)
+        {
+            string ownerCode = NormalizeCode(GetPropertiesPropertyText(properties, pair.Key));
+            if (!string.Equals(ownerCode, code, StringComparison.OrdinalIgnoreCase)) continue;
+
+            matched = true;
+
+            string lockErr;
+            if (!TryLockObject(owner, out lockErr))
+            {
+                error = "lock failed: " + lockErr;
+                continue;
+            }
+
+            string writeErr;
+            if (TryWriteDescriptionPropertyByIdent(properties, pair.Value, expected, locale, out writeErr))
+            {
+                changed = true;
+                return true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(writeErr))
+                error = pair.Value + ": " + writeErr;
+        }
+
+        return false;
     }
     #endregion
 
@@ -2075,6 +2876,28 @@ public class ManageStructureDescriptions_Extension
             if (string.Equals(locale, UNKNOWN_LOCALE, StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(unknownFallback)) unknownFallback = text;
             if (string.IsNullOrWhiteSpace(localeFallback)) localeFallback = text;
         }
+        return !string.IsNullOrWhiteSpace(unknownFallback) ? unknownFallback : localeFallback;
+    }
+
+    private static string DetectDisplayedLocale(string rawValue, string preferredLocale)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue)) return string.Empty;
+        if (!rawValue.Contains("@") || !rawValue.Contains(";")) return "plain/unknown";
+
+        string[] entries = rawValue.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+        string unknownFallback = string.Empty, localeFallback = string.Empty;
+        foreach (string entry in entries)
+        {
+            int at = entry.IndexOf('@');
+            if (at <= 0) continue;
+            string locale = entry.Substring(0, at).Trim();
+            string text = entry.Substring(at + 1).Trim();
+            if (string.IsNullOrWhiteSpace(locale) || string.IsNullOrWhiteSpace(text)) continue;
+            if (string.Equals(locale, preferredLocale, StringComparison.OrdinalIgnoreCase)) return locale;
+            if (string.Equals(locale, UNKNOWN_LOCALE, StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(unknownFallback)) unknownFallback = locale;
+            if (string.IsNullOrWhiteSpace(localeFallback)) localeFallback = locale;
+        }
+
         return !string.IsNullOrWhiteSpace(unknownFallback) ? unknownFallback : localeFallback;
     }
 
@@ -2221,22 +3044,21 @@ public class ManageStructureDescriptions_Extension
                 Font = new Font("Segoe UI", 9f), ForeColor = Color.DimGray,
                 Text = "Edit 'Expected Description' in the table, tick rows to apply." });
 
-            Button reloadBtn = MakeButton("Reload Rules",       440, Color.White,               Color.FromArgb(45, 55, 72));
-            Button selAllBtn = MakeButton("Select Actionable",  580, Color.White,               Color.FromArgb(45, 55, 72));
-            Button clearBtn  = MakeButton("Clear Checks",       720, Color.White,               Color.FromArgb(45, 55, 72));
-            Button genPattBtn= MakeButton("Gen. Patterns",      860, Color.FromArgb(156,39,176),Color.White);
-            Button copyBtn   = MakeButton("Copy Issues",        1000,Color.FromArgb(69,123,157),Color.White);
-            Button applyBtn  = MakeButton("Apply Checked",     1140,Color.FromArgb(46,125,50), Color.White);
-            Button closeBtn  = MakeButton("Close",             1240,Color.FromArgb(52,58,64),  Color.White);
-            closeBtn.DialogResult = DialogResult.OK;
+            Button reloadBtn = MakeButton("Reload Rules",       400, Color.White,               Color.FromArgb(45, 55, 72));
+            Button selAllBtn = MakeButton("Select Actionable",  525, Color.White,               Color.FromArgb(45, 55, 72));
+            Button clearBtn  = MakeButton("Clear Checks",       650, Color.White,               Color.FromArgb(45, 55, 72));
+            Button inspectBtn= MakeButton("Inspect MLS",        775, Color.FromArgb(38,70,83),  Color.White);
+            Button genPattBtn= MakeButton("Gen. Patterns",      900, Color.FromArgb(156,39,176),Color.White);
+            Button copyBtn   = MakeButton("Copy Issues",       1025, Color.FromArgb(69,123,157),Color.White);
+            Button applyBtn  = MakeButton("Apply Checked",     1150, Color.FromArgb(46,125,50), Color.White);
 
             footer.Controls.Add(reloadBtn);
             footer.Controls.Add(selAllBtn);
             footer.Controls.Add(clearBtn);
+            footer.Controls.Add(inspectBtn);
             footer.Controls.Add(genPattBtn);
             footer.Controls.Add(copyBtn);
             footer.Controls.Add(applyBtn);
-            footer.Controls.Add(closeBtn);
 
             // ── Tab Control ──────────────────────────────────────────────────────
             TabControl tabControl = new TabControl { Dock = DockStyle.Fill, Font = new Font("Segoe UI", 9f) };
@@ -2267,6 +3089,15 @@ public class ManageStructureDescriptions_Extension
                 pagesByType[st] = page;
 
                 DataGridView grid = BuildGrid();
+                grid.CellEndEdit += (s, e) =>
+                {
+                    if (e == null || e.RowIndex < 0 || e.ColumnIndex < 0) return;
+                    if (!string.Equals(grid.Columns[e.ColumnIndex].Name, "ExpectedDescription", StringComparison.Ordinal)) return;
+
+                    string expected = SafeText(grid.Rows[e.RowIndex].Cells["ExpectedDescription"].Value);
+                    if (!string.IsNullOrWhiteSpace(expected))
+                        grid.Rows[e.RowIndex].Cells["Apply"].Value = true;
+                };
                 page.Controls.Add(grid);
                 grids[st] = grid;
             }
@@ -2394,53 +3225,81 @@ public class ManageStructureDescriptions_Extension
                 DataGridView g = activeGrid();
                 if (g == null || g.Rows.Count == 0) { MessageBox.Show("No issues to copy.", "Copy", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
                 var sb = new StringBuilder();
-                sb.AppendLine("Identifier\tCurrent Description\tExpected Description\tStatus");
+                                sb.AppendLine("Identifier\tCurrent Description\tCurrent Locale\tExpected Description\tStatus");
                 foreach (DataGridViewRow row in g.Rows)
                     sb.Append(SafeText(row.Cells["Identifier"].Value)).Append('\t')
                       .Append(SafeText(row.Cells["CurrentDescription"].Value)).Append('\t')
+                      .Append(SafeText(row.Cells["CurrentLocale"].Value)).Append('\t')
                       .Append(SafeText(row.Cells["ExpectedDescription"].Value)).Append('\t')
                       .Append(SafeText(row.Cells["Status"].Value)).AppendLine();
                 Clipboard.SetText(sb.ToString());
                 MessageBox.Show("Issues copied to clipboard.", "Copy", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
+            inspectBtn.Click += (s, e) =>
+            {
+                DataGridView g = activeGrid();
+                if (g == null || g.Rows.Count == 0)
+                {
+                    MessageBox.Show("No rows available to inspect.", "Inspect MLS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                DataGridViewRow row = GetSelectedOrCurrentRow(g);
+                if (row == null)
+                {
+                    MessageBox.Show("Select a row first.", "Inspect MLS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                ValidationItem item = row.Tag as ValidationItem;
+                string identifier = SafeText(row.Cells["Identifier"].Value);
+                if (string.IsNullOrWhiteSpace(identifier))
+                {
+                    MessageBox.Show("The selected row has no identifier.", "Inspect MLS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                string expected = SafeText(row.Cells["ExpectedDescription"].Value);
+                string details = BuildMultiLangInspectionReport(project, item, identifier, expected);
+                ShowCopyableMessageDialog("Inspect MLS", "Sample for " + identifier, details);
+            };
+
             applyBtn.Click += (s, e) =>
             {
-                // Collect checked rows from ALL tabs
-                var selectedByCode = new Dictionary<string, KeyValuePair<string, Dictionary<string, string>>>(StringComparer.OrdinalIgnoreCase);
+                // Collect checked rows only from the active tab
+                var selectedByCode = new Dictionary<string, ApplySelection>(StringComparer.OrdinalIgnoreCase);
 
                 // Ensure any in-progress cell edits are committed before reading values.
                 try { form.Validate(); } catch { }
-                foreach (var gkv in grids)
+                DataGridView active = activeGrid();
+                if (active == null)
                 {
-                    DataGridView g = gkv.Value;
-                    try { g.CommitEdit(DataGridViewDataErrorContexts.Commit); } catch { }
-                    if (g.IsCurrentCellInEditMode) g.EndEdit();
-                    foreach (DataGridViewRow row in g.Rows)
+                    MessageBox.Show("No active tab grid found.", "Apply", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                try { active.CommitEdit(DataGridViewDataErrorContexts.Commit); } catch { }
+                if (active.IsCurrentCellInEditMode) active.EndEdit();
+
+                foreach (DataGridViewRow row in active.Rows)
+                {
+                    bool isChecked = row.Cells["Apply"].Value is bool && (bool)row.Cells["Apply"].Value;
+                    string expected = SafeText(row.Cells["ExpectedDescription"].Value);
+
+                    if (!isChecked) continue;
+
+                    string identifier = SafeText(row.Cells["Identifier"].Value);
+                    if (string.IsNullOrWhiteSpace(identifier)) continue;
+                    ValidationItem item = row.Tag as ValidationItem;
+                    Dictionary<string, string> translations = item != null ? item.AllTranslations : null;
+                    if (translations == null || translations.Count == 0)
                     {
-                        bool isChecked = row.Cells["Apply"].Value is bool && (bool)row.Cells["Apply"].Value;
-                        string expected = SafeText(row.Cells["ExpectedDescription"].Value);
-                        string current = SafeText(row.Cells["CurrentDescription"].Value);
-
-                        // Manual override UX: if user entered an expected description, treat row as selected
-                        // even when Apply checkbox wasn't ticked.
-                        if (!isChecked && !string.IsNullOrWhiteSpace(expected) &&
-                            !string.Equals(expected, current, StringComparison.OrdinalIgnoreCase))
-                            isChecked = true;
-
-                        if (!isChecked) continue;
-
-                        string identifier = SafeText(row.Cells["Identifier"].Value);
-                        if (string.IsNullOrWhiteSpace(identifier)) continue;
-                        ValidationItem item = row.Tag as ValidationItem;
-                        Dictionary<string, string> translations = item != null ? item.AllTranslations : null;
-                        if (translations == null || translations.Count == 0)
-                        {
-                            translations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                            if (!string.IsNullOrWhiteSpace(expected)) translations[PREFERRED_LOCALE] = expected;
-                        }
-                        selectedByCode[identifier] = new KeyValuePair<string, Dictionary<string, string>>(expected, translations);
+                        translations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        if (!string.IsNullOrWhiteSpace(expected)) translations[PREFERRED_LOCALE] = expected;
                     }
+                    string sourcePropertyName = item != null ? item.SourcePropertyName : string.Empty;
+                    selectedByCode[identifier] = new ApplySelection(expected, translations, sourcePropertyName);
                 }
 
                 if (selectedByCode.Count == 0)
@@ -2449,40 +3308,372 @@ public class ManageStructureDescriptions_Extension
                     return;
                 }
 
-                ApplyRunResult run = ApplyStructureDescriptions(project, locations, fnMap, typeAwareMap, selectedByCode);
+                ApplyRunResult run = ApplyStructureDescriptions(
+                    project,
+                    locations,
+                    fnMap,
+                    typeAwareMap,
+                    selectedByCode,
+                    null,
+                    null);
 
-                foreach (var gkv in grids)
+                foreach (DataGridViewRow row in active.Rows)
                 {
-                    DataGridView g = gkv.Value;
-                    foreach (DataGridViewRow row in g.Rows)
+                    string identifier = SafeText(row.Cells["Identifier"].Value);
+                    if (!selectedByCode.ContainsKey(identifier)) continue;
+                    string newCurrent; if (run.CurrentByCode.TryGetValue(identifier, out newCurrent)) row.Cells["CurrentDescription"].Value = newCurrent;
+                    string newLocale; if (run.CurrentLocaleByCode.TryGetValue(identifier, out newLocale)) row.Cells["CurrentLocale"].Value = newLocale;
+                    string newStatus;  if (run.StatusByCode.TryGetValue(identifier, out newStatus))
                     {
-                        string identifier = SafeText(row.Cells["Identifier"].Value);
-                        if (!selectedByCode.ContainsKey(identifier)) continue;
-                        string newCurrent; if (run.CurrentByCode.TryGetValue(identifier, out newCurrent)) row.Cells["CurrentDescription"].Value = newCurrent;
-                        string newStatus;  if (run.StatusByCode.TryGetValue(identifier, out newStatus))
-                        {
-                            row.Cells["Status"].Value = newStatus;
-                            StyleRowByStatus(row, newStatus);
-                            if (string.Equals(newStatus, "Updated", StringComparison.OrdinalIgnoreCase) || string.Equals(newStatus, "Already correct", StringComparison.OrdinalIgnoreCase))
-                                row.Cells["Apply"].Value = false;
-                        }
+                        row.Cells["Status"].Value = newStatus;
+                        StyleRowByStatus(row, newStatus);
+                        if (string.Equals(newStatus, "Updated", StringComparison.OrdinalIgnoreCase) || string.Equals(newStatus, "Already correct", StringComparison.OrdinalIgnoreCase))
+                            row.Cells["Apply"].Value = false;
                     }
                 }
 
                 summaryLabel.Text = BuildSummaryText(totalLocations, ruleCount, itemsByType)
-                    + "  | Applied: " + run.Selected + " sel / " + run.Updated + " updated / " + run.Errors + " err";
+                    + "  | Applied: " + run.Selected + " sel / " + run.Updated + " updated / " + run.Errors + " err"
+                    + (run.Cancelled ? " / cancelled" : string.Empty);
             };
 
-            form.AcceptButton = closeBtn;
             form.ShowDialog();
         }
+    }
+
+    private static DataGridViewRow GetSelectedOrCurrentRow(DataGridView grid)
+    {
+        if (grid == null) return null;
+        if (grid.SelectedCells != null && grid.SelectedCells.Count > 0)
+            return grid.SelectedCells[0].OwningRow;
+        if (grid.SelectedRows != null && grid.SelectedRows.Count > 0)
+            return grid.SelectedRows[0];
+        if (grid.CurrentRow != null) return grid.CurrentRow;
+        return grid.Rows.Count > 0 ? grid.Rows[0] : null;
+    }
+
+    private static string BuildMultiLangInspectionReport(object project, ValidationItem item, string identifier, string expectedDescription)
+    {
+        var sb = new StringBuilder();
+        string structureType = item != null ? item.StructureType : string.Empty;
+        string parsedType;
+        string code;
+        if (TryParsePrefixedIdentifier(identifier, out parsedType, out code))
+        {
+            if (string.IsNullOrWhiteSpace(structureType)) structureType = parsedType;
+        }
+        else
+        {
+            code = NormalizeCode(identifier);
+        }
+
+        sb.AppendLine("Identifier: " + identifier);
+        sb.AppendLine("Structure Type: " + structureType);
+        sb.AppendLine("Code: " + code);
+        sb.AppendLine("Preferred Locale: " + PREFERRED_LOCALE);
+        sb.AppendLine("Current Description: " + (item != null ? item.CurrentDescription : string.Empty));
+        sb.AppendLine("Current Locale: " + (item != null ? item.CurrentLocale : string.Empty));
+        sb.AppendLine("Source Property: " + (item != null ? item.SourcePropertyName : string.Empty));
+        sb.AppendLine("Expected Description: " + (expectedDescription ?? string.Empty));
+
+        if (item != null && item.AllTranslations != null && item.AllTranslations.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Rule translations:");
+            foreach (var kvp in item.AllTranslations.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+                sb.AppendLine("  " + kvp.Key + " = " + (kvp.Value ?? string.Empty));
+        }
+
+        object locationObj = item != null ? item.LocationObject : null;
+        if (locationObj == null)
+        {
+            sb.AppendLine();
+            sb.AppendLine("No location object is attached to the selected row.");
+            return sb.ToString();
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("Location object:");
+        sb.AppendLine("  Type: " + locationObj.GetType().FullName);
+        sb.AppendLine("  Name: " + GetLocationName(locationObj));
+        sb.AppendLine("  Best identifier: " + GetBestPrefixedIdentifier(locationObj));
+
+        object locationProperties = GetPropertyValue(locationObj, "Properties");
+        var seenRead = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool anyRead = false;
+
+        sb.AppendLine();
+        sb.AppendLine("Readable description candidates on selected location:");
+        foreach (string propertyName in GetDescriptionPropertyNames(structureType))
+        {
+            if (!seenRead.Add(propertyName)) continue;
+            anyRead |= AppendLocationPropertyInspection(sb, locationObj, locationProperties, propertyName);
+        }
+        if (!anyRead) sb.AppendLine("  (no readable candidate values exposed on the selected location)");
+
+        var seenWrite = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool anyWrite = false;
+        sb.AppendLine();
+        sb.AppendLine("Writable description candidates on selected location:");
+        foreach (string propertyName in GetWritableDescriptionPropertyNames(structureType))
+        {
+            if (!seenWrite.Add(propertyName)) continue;
+            anyWrite |= AppendLocationPropertyInspection(sb, locationObj, locationProperties, propertyName);
+        }
+        if (!anyWrite) sb.AppendLine("  (no writable candidate values exposed on the selected location)");
+
+        string key = BuildStructureCodeKey(structureType, code);
+        Dictionary<string, List<WritableDescriptionTarget>> index = BuildWritableDescriptionIndexForLocation(locationObj);
+        if (!index.ContainsKey(key))
+            index = BuildWritableDescriptionIndexForStructureKey(project, locationObj, structureType, code);
+
+        sb.AppendLine();
+        sb.AppendLine("Matched writable owners for key " + key + ":");
+        List<WritableDescriptionTarget> targets;
+        if (!index.TryGetValue(key, out targets) || targets == null || targets.Count == 0)
+        {
+            sb.AppendLine("  (no writable owner found for this key)");
+            return sb.ToString();
+        }
+
+        for (int i = 0; i < targets.Count; i++)
+        {
+            WritableDescriptionTarget target = targets[i];
+            if (target == null) continue;
+
+            sb.AppendLine("  Owner " + (i + 1) + ": " + (target.Owner != null ? target.Owner.GetType().FullName : "<null>"));
+
+            string codeField = FindMatchingDesignationCodeField(target.Properties, structureType, code, target.DescriptionField);
+            if (!string.IsNullOrWhiteSpace(codeField))
+                sb.AppendLine("    Code Field: " + codeField + " = " + GetPropertiesPropertyText(target.Properties, codeField));
+
+            AppendPropertyInspection(sb, "    Description Field", target.Properties, target.DescriptionField);
+        }
+
+        return sb.ToString();
+    }
+
+    private static bool AppendLocationPropertyInspection(StringBuilder sb, object locationObj, object properties, string propertyName)
+    {
+        bool appended = false;
+
+        object directValue = GetPropertyValue(locationObj, propertyName);
+        if (directValue != null)
+        {
+            AppendPropertyValueDetails(sb, "  location." + propertyName, directValue);
+            appended = true;
+        }
+
+        object propertiesValue = properties != null ? GetPropertyValueByIdent(properties, propertyName) : null;
+        bool propertiesExists = properties != null && PropertyExistsByIdentName(properties, propertyName);
+        if (propertiesValue != null || propertiesExists)
+        {
+            AppendPropertyValueDetails(sb, "  properties[" + propertyName + "]", propertiesValue);
+            appended = true;
+        }
+
+        return appended;
+    }
+
+    private static void AppendPropertyInspection(StringBuilder sb, string label, object properties, string propertyName)
+    {
+        object value = properties != null ? GetPropertyValueByIdent(properties, propertyName) : null;
+        bool exists = properties != null && PropertyExistsByIdentName(properties, propertyName);
+        if (value == null && !exists)
+        {
+            sb.AppendLine(label + ": " + propertyName + " (not available)");
+            return;
+        }
+
+        AppendPropertyValueDetails(sb, label + ": " + propertyName, value);
+    }
+
+    private static void AppendPropertyValueDetails(StringBuilder sb, string label, object value)
+    {
+        sb.AppendLine(label);
+        if (value == null)
+        {
+            sb.AppendLine("    Value: <null>");
+            return;
+        }
+
+        sb.AppendLine("    Wrapper Type: " + value.GetType().FullName);
+
+        string safe = SafeText(value);
+        if (!string.IsNullOrWhiteSpace(safe))
+            sb.AppendLine("    SafeText: " + safe);
+
+        object inner = GetPropertyValue(value, "Value");
+        if (inner != null && !ReferenceEquals(inner, value))
+        {
+            sb.AppendLine("    Inner Value Type: " + inner.GetType().FullName);
+            string innerText = SafeText(inner);
+            if (!string.IsNullOrWhiteSpace(innerText))
+                sb.AppendLine("    Inner SafeText: " + innerText);
+        }
+
+        object mls = TryGetMultiLangStringValue(value);
+        if (mls == null)
+        {
+            string decoded = DecodeLocalizedValue(!string.IsNullOrWhiteSpace(safe) ? safe : ConvertPropertyValueToText(value), PREFERRED_LOCALE);
+            if (!string.IsNullOrWhiteSpace(decoded))
+                sb.AppendLine("    Decoded (" + PREFERRED_LOCALE + "): " + decoded);
+            return;
+        }
+
+        sb.AppendLine("    MLS Type: " + mls.GetType().FullName);
+
+        string internalString = SafeText(GetPropertyValue(mls, "InternalString"));
+        if (!string.IsNullOrWhiteSpace(internalString))
+            sb.AppendLine("    InternalString: " + internalString);
+
+        MethodInfo getAsString = FindMethod(mls.GetType(), "GetAsString", Type.EmptyTypes);
+        if (getAsString != null)
+        {
+            try
+            {
+                string raw = SafeText(getAsString.Invoke(mls, new object[0]));
+                if (!string.IsNullOrWhiteSpace(raw))
+                    sb.AppendLine("    GetAsString(): " + raw);
+            }
+            catch { }
+        }
+
+        string display = TryGetMlsDisplayText(mls, PREFERRED_LOCALE);
+        if (!string.IsNullOrWhiteSpace(display))
+            sb.AppendLine("    Display (" + PREFERRED_LOCALE + "): " + display);
+
+        List<object> languages = GetMlsLanguages(mls);
+        if (languages.Count > 0)
+        {
+            sb.AppendLine("    Languages:");
+            foreach (object language in languages)
+            {
+                string languageCode = SafeText(language);
+                string displayText = InvokeMlsTextMethod(mls, "GetStringToDisplay", language);
+                string rawText = InvokeMlsTextMethod(mls, "GetString", language);
+                sb.AppendLine("      " + languageCode + " => display='" + displayText + "' raw='" + rawText + "'");
+            }
+        }
+
+        string rawLocalized = !string.IsNullOrWhiteSpace(internalString) ? internalString : SafeText(mls);
+        if (string.IsNullOrWhiteSpace(rawLocalized) && getAsString != null)
+        {
+            try { rawLocalized = SafeText(getAsString.Invoke(mls, new object[0])); } catch { }
+        }
+        AppendLocalizedEntries(sb, rawLocalized, "    ");
+    }
+
+    private static object TryGetMultiLangStringValue(object value)
+    {
+        if (value == null) return null;
+        Type type = value.GetType();
+        if (string.Equals(type.FullName, "Eplan.EplApi.Base.MultiLangString", StringComparison.Ordinal))
+            return value;
+
+        MethodInfo toMls = FindMethod(type, "ToMultiLangString", Type.EmptyTypes);
+        if (toMls != null)
+        {
+            try
+            {
+                object converted = toMls.Invoke(value, new object[0]);
+                if (converted != null) return converted;
+            }
+            catch { }
+        }
+
+        object inner = GetPropertyValue(value, "Value");
+        if (inner != null && !ReferenceEquals(inner, value))
+        {
+            if (string.Equals(inner.GetType().FullName, "Eplan.EplApi.Base.MultiLangString", StringComparison.Ordinal))
+                return inner;
+        }
+
+        return null;
+    }
+
+    private static List<object> GetMlsLanguages(object mls)
+    {
+        var languages = new List<object>();
+        if (mls == null) return languages;
+
+        MethodInfo getLanguageList = FindMethod(mls.GetType(), "GetLanguageList", Type.EmptyTypes);
+        if (getLanguageList == null) return languages;
+
+        try
+        {
+            object result = getLanguageList.Invoke(mls, new object[0]);
+            IEnumerable sequence = result as IEnumerable;
+            if (sequence == null) return languages;
+
+            foreach (object item in sequence)
+            {
+                if (item != null) languages.Add(item);
+            }
+        }
+        catch { }
+
+        return languages;
+    }
+
+    private static string InvokeMlsTextMethod(object mls, string methodName, object language)
+    {
+        if (mls == null || language == null || string.IsNullOrWhiteSpace(methodName)) return string.Empty;
+        try
+        {
+            MethodInfo method = FindMethod(mls.GetType(), methodName, new[] { language.GetType() });
+            if (method == null) return string.Empty;
+            return SafeText(method.Invoke(mls, new[] { language }));
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private static void AppendLocalizedEntries(StringBuilder sb, string rawValue, string indent)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue) || !rawValue.Contains("@") || !rawValue.Contains(";")) return;
+
+        sb.AppendLine(indent + "Localized Entries:");
+        string[] entries = rawValue.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+        foreach (string entry in entries)
+        {
+            int at = entry.IndexOf('@');
+            if (at <= 0) continue;
+            string locale = entry.Substring(0, at).Trim();
+            string text = entry.Substring(at + 1).Trim();
+            sb.AppendLine(indent + "  " + locale + " = " + text);
+        }
+    }
+
+    private static string FindMatchingDesignationCodeField(object properties, string structureType, string code, string descriptionField)
+    {
+        if (properties == null || string.IsNullOrWhiteSpace(structureType) || string.IsNullOrWhiteSpace(code))
+            return string.Empty;
+
+        KeyValuePair<string, string>[] pairs = GetDesignationFieldPairs(structureType);
+        foreach (var pair in pairs)
+        {
+            string ownerCode = NormalizeCode(GetPropertiesPropertyText(properties, pair.Key));
+            if (!string.Equals(ownerCode, code, StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.Equals(pair.Value, descriptionField, StringComparison.OrdinalIgnoreCase)) return pair.Key;
+        }
+
+        foreach (var pair in pairs)
+        {
+            string ownerCode = NormalizeCode(GetPropertiesPropertyText(properties, pair.Key));
+            if (string.Equals(ownerCode, code, StringComparison.OrdinalIgnoreCase)) return pair.Key;
+        }
+
+        return string.Empty;
     }
 
     private static Button MakeButton(string text, int left, Color back, Color fore)
     {
         var btn = new Button
         {
-            Text = text, Left = left, Top = 17, Width = 130, Height = 34,
+            Text = text, Left = left, Top = 17, Width = 120, Height = 34,
             FlatStyle = FlatStyle.Flat, BackColor = back, ForeColor = fore
         };
         btn.FlatAppearance.BorderColor = Color.Silver;
@@ -2516,8 +3707,9 @@ public class ManageStructureDescriptions_Extension
 
         grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Apply",               HeaderText = "Apply",                           Width = 56 });
         grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "Identifier",           HeaderText = "Identifier",                      Width = 220, ReadOnly = true });
-        grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "CurrentDescription",   HeaderText = "Current Description",             Width = 280, ReadOnly = true });
-        grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "ExpectedDescription",  HeaderText = "Expected Description (Editable)", Width = 320, ReadOnly = false });
+        grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "CurrentDescription",   HeaderText = "Current Description",             Width = 240, ReadOnly = true });
+        grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "CurrentLocale",        HeaderText = "Current Locale",                  Width = 120, ReadOnly = true });
+        grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "ExpectedDescription",  HeaderText = "Expected Description (Editable)", Width = 280, ReadOnly = false });
         grid.Columns.Add(new DataGridViewTextBoxColumn  { Name = "Status",               HeaderText = "Status",                          Width = 180, ReadOnly = true });
 
         return grid;
@@ -2528,12 +3720,13 @@ public class ManageStructureDescriptions_Extension
         grid.Rows.Clear();
         IEnumerable<ValidationItem> source = items;
         if (mismatchOnly)
-            source = source.Where(i => string.Equals(i.Status, "Mismatch", StringComparison.OrdinalIgnoreCase));
+            source = source.Where(i => string.Equals(i.Status, "Mismatch", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(i.Status, "Missing (rule exists)", StringComparison.OrdinalIgnoreCase));
 
         foreach (ValidationItem issue in source)
         {
-            bool actionable = IsActionableStatus(issue.Status);
-            int rowIdx = grid.Rows.Add(actionable, issue.Identifier, issue.CurrentDescription, issue.ExpectedDescription, issue.Status);
+            bool isChecked = string.Equals(issue.Status, "Mismatch", StringComparison.OrdinalIgnoreCase);
+            int rowIdx = grid.Rows.Add(isChecked, issue.Identifier, issue.CurrentDescription, issue.CurrentLocale, issue.ExpectedDescription, issue.Status);
             DataGridViewRow row = grid.Rows[rowIdx];
             row.Tag = issue;
             StyleRowByStatus(row, issue.Status);
@@ -2567,6 +3760,47 @@ public class ManageStructureDescriptions_Extension
         PropertyInfo prop = FindProperty(instance.GetType(), propertyName, requireWritable: false);
         if (prop == null) return null;
         try { return prop.GetValue(instance, null); } catch { return null; }
+    }
+
+    private static object GetPropertyValueByIdent(object propertiesInstance, string identName)
+    {
+        if (propertiesInstance == null || string.IsNullOrWhiteSpace(identName)) return null;
+
+        object direct = GetPropertyValue(propertiesInstance, identName);
+        if (direct != null) return direct;
+
+        // Try indexer-based property access: Properties["IDENT_NAME"]
+        try
+        {
+            foreach (PropertyInfo p in propertiesInstance.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
+            {
+                ParameterInfo[] idx = p.GetIndexParameters();
+                if (idx == null || idx.Length != 1) continue;
+                Type t = idx[0].ParameterType;
+                if (t != typeof(string)) continue;
+                try
+                {
+                    object v = p.GetValue(propertiesInstance, new object[] { identName });
+                    if (v != null) return v;
+                }
+                catch { }
+            }
+        }
+        catch { }
+
+        // Try default get_Item(string)
+        try
+        {
+            MethodInfo getItem = FindMethod(propertiesInstance.GetType(), "get_Item", new[] { typeof(string) });
+            if (getItem != null)
+            {
+                object v = getItem.Invoke(propertiesInstance, new object[] { identName });
+                if (v != null) return v;
+            }
+        }
+        catch { }
+
+        return null;
     }
 
     private static bool PropertyExistsByIdentName(object propertiesInstance, string identName)
@@ -2623,6 +3857,26 @@ public class ManageStructureDescriptions_Extension
         Type t = FindTypeInLoadedAssemblies("Eplan.EplApi.Base.MultiLangString");
         if (t == null) return null;
         try { return Activator.CreateInstance(t); } catch { return null; }
+    }
+
+    private static object TryCreateIsoLanguage(string locale)
+    {
+        Type langType = FindTypeInLoadedAssemblies("Eplan.EplApi.Base.ISOCode+Language");
+        if (langType == null) return null;
+
+        ConstructorInfo ctor = langType.GetConstructor(new[] { typeof(string) });
+        if (ctor != null)
+        {
+            try { return ctor.Invoke(new object[] { locale }); } catch { }
+        }
+
+        MethodInfo parse = langType.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
+        if (parse != null)
+        {
+            try { return parse.Invoke(null, new object[] { locale }); } catch { }
+        }
+
+        return null;
     }
 
     private static Type FindTypeInLoadedAssemblies(string fullTypeName)
