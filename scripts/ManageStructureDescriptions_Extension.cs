@@ -42,10 +42,11 @@ public class ManageStructureDescriptions_Extension
     private const string TAB_NAME        = "Tools";
     private const string GROUP_NAME      = "Scripts";
     private const string ACTION_VALIDATE = "ValidateStructureDescriptions";
-    private const string COMMAND_VALIDATE = "Validate Structure Descriptions";
+    private const string COMMAND_VALIDATE = "Structure Descriptions";
     private const string PREFERRED_LOCALE = "en_US";
     private const string UNKNOWN_LOCALE   = "??_??";
     private const string EXCEL_FILENAME   = "StructureDescriptions.xlsx";
+    private const bool SHOW_LOAD_SUCCESS_MESSAGE = false;
     private const string CSV_FILE_EQ      = "=.csv";
     private const string CSV_FILE_PLUS    = "+.csv";
     private const string CSV_FILE_PLUS2   = "++.csv";
@@ -136,6 +137,9 @@ public class ManageStructureDescriptions_Extension
                 "++",
                 new[]
                 {
+                    "INSTALLATION_LOCATION_DESCRIPTION",
+                    "INSTALLATION_LOCATION_DESCRIPTION_2",
+                    "INSTALLATION_DESCRIPTION",
                     "DESIGNATION_PLACEOFINSTALLATION_DESCR",
                     "DESIGNATION_FULLPLACEOFINSTALLATION_DESCR",
                     "DESIGNATION_SUBPLACEOFINSTALLATION1_DESCR",
@@ -319,6 +323,18 @@ public class ManageStructureDescriptions_Extension
         }
     }
 
+    private sealed class PatternSuggestion
+    {
+        public string Pattern { get; private set; }
+        public string Description { get; private set; }
+
+        public PatternSuggestion(string pattern, string description)
+        {
+            Pattern = pattern;
+            Description = description;
+        }
+    }
+
     private sealed class LocatedObject
     {
         public object LocationObject { get; private set; }
@@ -373,10 +389,13 @@ public class ManageStructureDescriptions_Extension
         try
         {
             SetupRibbonInterface();
-            MessageBox.Show(
-                "Manage Structure Descriptions script loaded successfully.\n\n" +
-                "Use Tools > Scripts to validate or apply structure descriptions.",
-                "Script Loaded", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (SHOW_LOAD_SUCCESS_MESSAGE)
+            {
+                MessageBox.Show(
+                    "Manage Structure Descriptions script loaded successfully.\n\n" +
+                    "Use Tools > Scripts to validate or apply structure descriptions.",
+                    "Script Loaded", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
         }
         catch (Exception ex)
         {
@@ -432,6 +451,7 @@ public class ManageStructureDescriptions_Extension
         List<LocatedObject> locations = GetLocationObjects(project);
         Dictionary<string, string> fnMap = null;
         Dictionary<string, string> typeAwareMap = BuildTypeAwareLocationDescriptionMap(locations);
+        Dictionary<string, string> projectTypedMap = BuildTypedDescriptionMapFromProject(project);
 
         var itemsByType = new Dictionary<string, List<ValidationItem>>(StringComparer.Ordinal);
         foreach (string st in STRUCTURE_TYPES) itemsByType[st] = new List<ValidationItem>();
@@ -457,6 +477,20 @@ public class ManageStructureDescriptions_Extension
             string currentLocale;
             string sourcePropertyName;
             string currentDescription = GetEffectiveLocationDescription(location, code, structureType, fnMap, typeAwareMap, out currentLocale, out sourcePropertyName);
+
+            if (string.IsNullOrWhiteSpace(currentDescription)
+                && string.Equals(structureType, "++", StringComparison.Ordinal)
+                && projectTypedMap != null)
+            {
+                string mapped;
+                string key = structureType + NormalizeCode(code);
+                if (projectTypedMap.TryGetValue(key, out mapped) && !string.IsNullOrWhiteSpace(mapped))
+                {
+                    currentDescription = mapped;
+                    currentLocale = "mapped/unknown";
+                    sourcePropertyName = "DESIGNATION_PLACEOFINSTALLATION_DESCR";
+                }
+            }
 
             string expectedDescription;
             Dictionary<string, string> allTranslations;
@@ -1160,6 +1194,73 @@ public class ManageStructureDescriptions_Extension
         return patterns;
     }
 
+    private static List<PatternSuggestion> BuildPatternSuggestions(List<string> codes, Dictionary<string, string> descriptionsByCode)
+    {
+        var suggestions = new List<PatternSuggestion>();
+        if (codes == null || codes.Count == 0) return suggestions;
+
+        var codeSet = new HashSet<string>(codes, StringComparer.OrdinalIgnoreCase);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string code in codeSet)
+        {
+            if (used.Contains(code)) continue;
+
+            string bestPattern = null;
+            var groupedCodes = new List<string> { code };
+
+            foreach (string other in codeSet)
+            {
+                if (other == code || used.Contains(other)) continue;
+                string inferred = TryInferCommonPattern(code, other);
+                if (inferred == null) continue;
+
+                groupedCodes.Add(other);
+                bestPattern = inferred;
+            }
+
+            if (bestPattern != null)
+            {
+                string descriptionTemplate = InferDescriptionTemplate(groupedCodes, descriptionsByCode);
+                suggestions.Add(new PatternSuggestion(bestPattern, descriptionTemplate));
+                foreach (string grouped in groupedCodes) used.Add(grouped);
+            }
+            else
+            {
+                string description = string.Empty;
+                if (descriptionsByCode != null) descriptionsByCode.TryGetValue(code, out description);
+                suggestions.Add(new PatternSuggestion(code, description));
+                used.Add(code);
+            }
+        }
+
+        return suggestions;
+    }
+
+    private static string InferDescriptionTemplate(List<string> groupedCodes, Dictionary<string, string> descriptionsByCode)
+    {
+        if (groupedCodes == null || groupedCodes.Count == 0 || descriptionsByCode == null) return string.Empty;
+
+        string baseDescription = null;
+        foreach (string groupedCode in groupedCodes)
+        {
+            string description;
+            if (!descriptionsByCode.TryGetValue(groupedCode, out description) || string.IsNullOrWhiteSpace(description))
+                continue;
+
+            if (string.IsNullOrWhiteSpace(baseDescription))
+            {
+                baseDescription = description;
+                continue;
+            }
+
+            string inferred = TryInferCommonPattern(baseDescription, description);
+            if (!string.IsNullOrWhiteSpace(inferred)) return inferred;
+        }
+
+        return baseDescription ?? string.Empty;
+    }
+
     private static string TryInferCommonPattern(string code1, string code2)
     {
         // Try to find a common pattern between two codes.
@@ -1195,12 +1296,24 @@ public class ManageStructureDescriptions_Extension
         return null;
     }
 
-    private static void AddPatternsToExcel(string excelPath, string sheetName, List<string> patterns)
+    private static bool AddPatternsToExcel(IWin32Window owner, string excelPath, string sheetName, List<PatternSuggestion> suggestions)
     {
-        if (patterns == null || patterns.Count == 0) return;
+        if (suggestions == null || suggestions.Count == 0) return true;
+        if (IsFileLocked(excelPath))
+        {
+            MessageBox.Show(owner,
+                "StructureDescriptions.xlsx is currently open or locked. Close the workbook and try again.",
+                "Excel File In Use",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            return false;
+        }
         try
         {
             object excel = Activator.CreateInstance(Type.GetTypeFromProgID("Excel.Application"));
+            ExcelSet(excel, "Visible", false);
+            ExcelSet(excel, "DisplayAlerts", false);
+            ExcelSet(excel, "ScreenUpdating", false);
             object workbooks = ExcelGet(excel, "Workbooks");
             object workbook = ExcelCall(workbooks, "Open", excelPath);
             object worksheets = ExcelGet(excel, "Worksheets");
@@ -1216,24 +1329,41 @@ public class ManageStructureDescriptions_Extension
             {
                 ExcelCall(workbooks, "Close", false);
                 ExcelCall(excel, "Quit");
-                return;
+                return false;
             }
 
             // Find last used row
             object usedRange = ExcelGet(worksheet, "UsedRange");
             int rows = (int)ExcelGet(usedRange, "Rows.Count");
-            int nextRow = rows + 2;
+            int nextRow = rows + 1;
+            int preferredLocaleColumn = 2;
+
+            object cells = ExcelGet(worksheet, "Cells");
+            int columnCount = (int)ExcelGet(ExcelGet(usedRange, "Columns"), "Count");
+            for (int c = 2; c <= columnCount; c++)
+            {
+                object headerCell = ExcelCall(cells, "Item", 1, c);
+                string locale = SafeText(ExcelGet(headerCell, "Text"));
+                if (string.IsNullOrWhiteSpace(locale)) locale = SafeText(ExcelGet(headerCell, "Value2"));
+                if (string.Equals(locale, PREFERRED_LOCALE, StringComparison.OrdinalIgnoreCase))
+                {
+                    preferredLocaleColumn = c;
+                    break;
+                }
+            }
 
             // Add patterns
-            foreach (string pattern in patterns)
+            foreach (PatternSuggestion suggestion in suggestions)
             {
+                string pattern = suggestion != null ? suggestion.Pattern : string.Empty;
                 if (string.IsNullOrWhiteSpace(pattern)) continue;
 
-                object cellA = ExcelCall(worksheet, "Cells", nextRow, 1);
+                object cellA = ExcelCall(cells, "Item", nextRow, 1);
                 ExcelSet(cellA, "Value", pattern);
 
-                object cellB = ExcelCall(worksheet, "Cells", nextRow, 2);
-                ExcelSet(cellB, "Value", "[Add description]");
+                object localeCell = ExcelCall(cells, "Item", nextRow, preferredLocaleColumn);
+                string description = suggestion != null ? suggestion.Description : string.Empty;
+                ExcelSet(localeCell, "Value", string.IsNullOrWhiteSpace(description) ? "[Add description]" : description);
 
                 nextRow++;
             }
@@ -1241,10 +1371,31 @@ public class ManageStructureDescriptions_Extension
             ExcelCall(workbook, "Save");
             ExcelCall(workbooks, "Close", false);
             ExcelCall(excel, "Quit");
+            return true;
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Error adding patterns to Excel: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(owner, "Error adding patterns to Excel: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+    }
+
+    private static bool IsFileLocked(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return false;
+        FileStream stream = null;
+        try
+        {
+            stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+        finally
+        {
+            if (stream != null) stream.Dispose();
         }
     }
 
@@ -1806,6 +1957,8 @@ public class ManageStructureDescriptions_Extension
             }
         }
 
+        sourcePropertyName = GetPreferredDirectDescriptionProperty(location, structureType);
+
         // No cross-hierarchy fallback to avoid pulling descriptions from unrelated structure types.
         return string.Empty;
     }
@@ -1826,6 +1979,10 @@ public class ManageStructureDescriptions_Extension
             object value = GetLocationPropertyValueObject(location, prop);
             if (value != null) return prop;
         }
+
+        string[] writableCandidates = GetWritableDescriptionPropertyNames(structureType);
+        if (writableCandidates != null && writableCandidates.Length > 0)
+            return writableCandidates[0];
 
         return string.Empty;
     }
@@ -1994,10 +2151,18 @@ public class ManageStructureDescriptions_Extension
     {
         if (properties == null || string.IsNullOrWhiteSpace(propertyName)) return string.Empty;
 
-        string fromClr = ConvertPropertyValueToText(GetPropertyValue(properties, propertyName));
+        object clrValue = GetPropertyValue(properties, propertyName);
+        string fromClrRaw = GetRawPropertyValueText(clrValue);
+        if (!string.IsNullOrWhiteSpace(fromClrRaw)) return fromClrRaw;
+
+        string fromClr = ConvertPropertyValueToText(clrValue);
         if (!string.IsNullOrWhiteSpace(fromClr)) return fromClr;
 
-        string fromIdent = ConvertPropertyValueToText(GetPropertyValueByIdent(properties, propertyName));
+        object identValue = GetPropertyValueByIdent(properties, propertyName);
+        string fromIdentRaw = GetRawPropertyValueText(identValue);
+        if (!string.IsNullOrWhiteSpace(fromIdentRaw)) return fromIdentRaw;
+
+        string fromIdent = ConvertPropertyValueToText(identValue);
         if (!string.IsNullOrWhiteSpace(fromIdent)) return fromIdent;
 
         return string.Empty;
@@ -2008,8 +2173,9 @@ public class ManageStructureDescriptions_Extension
         object crossReferenced = GetPropertyValue(location, "CrossReferencedObjectsAll");
         Array objects = crossReferenced as Array;
         if (objects == null || objects.Length == 0) return string.Empty;
-        string[] candidates = { "DESIGNATION_LOCATION_DESCR", "DESIGNATION_FULLLOCATION_DESCR",
+        string[] candidates = { "INSTALLATION_LOCATION_DESCRIPTION", "INSTALLATION_LOCATION_DESCRIPTION_2", "INSTALLATION_DESCRIPTION",
             "DESIGNATION_PLACEOFINSTALLATION_DESCR", "DESIGNATION_FULLPLACEOFINSTALLATION_DESCR",
+            "DESIGNATION_LOCATION_DESCR", "DESIGNATION_FULLLOCATION_DESCR",
             "DESIGNATION_FUNCTIONALASSIGNMENT_DESCR", "DESIGNATION_FULLFUNCTIONALASSIGNMENT_DESCR",
             "DESIGNATION_PLANT_DESCR", "DESIGNATION_FULLPLANT_DESCR",
             "DESIGNATION_DOCTYPE_DESCR", "DESIGNATION_FULLDOCTYPE_DESCR",
@@ -2022,10 +2188,15 @@ public class ManageStructureDescriptions_Extension
         foreach (object obj in objects)
         {
             object properties = GetPropertyValue(obj, "Properties");
-            if (properties == null) continue;
             foreach (string prop in candidates)
             {
-                string value = DecodeLocalizedValue(SafeText(GetPropertyValue(properties, prop)), PREFERRED_LOCALE);
+                string raw = GetRawPropertyValueText(GetPropertyValue(obj, prop));
+                if (string.IsNullOrWhiteSpace(raw) && properties != null)
+                    raw = GetRawPropertyValueText(GetPropertyValueByIdent(properties, prop));
+                if (string.IsNullOrWhiteSpace(raw) && properties != null)
+                    raw = GetPropertiesPropertyText(properties, prop);
+
+                string value = DecodeLocalizedValue(raw, PREFERRED_LOCALE);
                 if (!string.IsNullOrWhiteSpace(value)) return value;
             }
         }
@@ -3048,15 +3219,13 @@ public class ManageStructureDescriptions_Extension
             Button selAllBtn = MakeButton("Select Actionable",  525, Color.White,               Color.FromArgb(45, 55, 72));
             Button clearBtn  = MakeButton("Clear Checks",       650, Color.White,               Color.FromArgb(45, 55, 72));
             Button inspectBtn= MakeButton("Inspect MLS",        775, Color.FromArgb(38,70,83),  Color.White);
-            Button genPattBtn= MakeButton("Gen. Patterns",      900, Color.FromArgb(156,39,176),Color.White);
-            Button copyBtn   = MakeButton("Copy Issues",       1025, Color.FromArgb(69,123,157),Color.White);
-            Button applyBtn  = MakeButton("Apply Checked",     1150, Color.FromArgb(46,125,50), Color.White);
+            Button copyBtn   = MakeButton("Copy Issues",        900, Color.FromArgb(69,123,157),Color.White);
+            Button applyBtn  = MakeButton("Apply Checked",     1025, Color.FromArgb(46,125,50), Color.White);
 
             footer.Controls.Add(reloadBtn);
             footer.Controls.Add(selAllBtn);
             footer.Controls.Add(clearBtn);
             footer.Controls.Add(inspectBtn);
-            footer.Controls.Add(genPattBtn);
             footer.Controls.Add(copyBtn);
             footer.Controls.Add(applyBtn);
 
@@ -3142,7 +3311,7 @@ public class ManageStructureDescriptions_Extension
             {
                 _rulesByType = null;
                 EnsureRulesLoaded();
-                MessageBox.Show("Rules reloaded from Excel (" + (_rulesByType != null ? _rulesByType.Values.Sum(l => l.Count).ToString() : "0") + " rules).",
+                MessageBox.Show(form, "Rules reloaded from Excel (" + (_rulesByType != null ? _rulesByType.Values.Sum(l => l.Count).ToString() : "0") + " rules).",
                     "Reload Rules", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
@@ -3156,68 +3325,6 @@ public class ManageStructureDescriptions_Extension
             {
                 DataGridView g = activeGrid(); if (g == null) return;
                 foreach (DataGridViewRow row in g.Rows) row.Cells["Apply"].Value = false;
-            };
-
-            genPattBtn.Click += (s, e) =>
-            {
-                DataGridView g = activeGrid();
-                if (g == null) return;
-
-                // Collect all "No rule" codes from the current tab
-                var noRuleCodes = new List<string>();
-                foreach (DataGridViewRow row in g.Rows)
-                {
-                    string status = SafeText(row.Cells["Status"].Value);
-                    if (status == "No rule")
-                    {
-                        string identifier = SafeText(row.Cells["Identifier"].Value);
-                        string code = NormalizeCode(identifier);
-                        if (!string.IsNullOrWhiteSpace(code)) noRuleCodes.Add(code);
-                    }
-                }
-
-                if (noRuleCodes.Count == 0)
-                {
-                    MessageBox.Show("No 'No rule' items found in this tab.", "Gen. Patterns", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                // Generate patterns
-                List<string> patterns = InferPatternsFromCodes(noRuleCodes);
-                if (patterns.Count == 0)
-                {
-                    MessageBox.Show("Could not infer patterns from codes.", "Gen. Patterns", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                // Show suggested patterns
-                var sb = new StringBuilder();
-                sb.AppendLine("Suggested patterns to add to '" + tabControl.SelectedTab.Text + "':");
-                sb.AppendLine();
-                foreach (string p in patterns) sb.AppendLine("  " + p);
-                sb.AppendLine();
-                sb.AppendLine("Click OK to add these patterns to the Excel workbook.");
-
-                DialogResult dr = MessageBox.Show(sb.ToString(), "Generated Patterns", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
-                if (dr != DialogResult.OK) return;
-
-                // Determine the sheet name from the current tab
-                string sheetName = null;
-                int tabIdx = tabControl.SelectedIndex;
-                if (tabIdx >= 0 && tabIdx < STRUCTURE_TYPES.Length)
-                {
-                    sheetName = STRUCTURE_TYPES[tabIdx];
-                }
-
-                if (string.IsNullOrWhiteSpace(sheetName)) { MessageBox.Show("Could not determine sheet name.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
-
-                // Find the Excel file
-                string excelPath = GetExcelPathFromProject(project);
-                if (string.IsNullOrWhiteSpace(excelPath)) { MessageBox.Show("Could not locate StructureDescriptions.xlsx.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
-
-                // Add patterns to Excel
-                AddPatternsToExcel(excelPath, sheetName, patterns);
-                MessageBox.Show("Patterns added to Excel. Click 'Reload Rules' to refresh.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
             copyBtn.Click += (s, e) =>
@@ -3433,6 +3540,7 @@ public class ManageStructureDescriptions_Extension
         if (!index.TryGetValue(key, out targets) || targets == null || targets.Count == 0)
         {
             sb.AppendLine("  (no writable owner found for this key)");
+            AppendProjectPropertyListInspection(sb, project, structureType, code);
             return sb.ToString();
         }
 
@@ -3450,7 +3558,82 @@ public class ManageStructureDescriptions_Extension
             AppendPropertyInspection(sb, "    Description Field", target.Properties, target.DescriptionField);
         }
 
+        AppendProjectPropertyListInspection(sb, project, structureType, code);
+
         return sb.ToString();
+    }
+
+    private static void AppendProjectPropertyListInspection(StringBuilder sb, object project, string structureType, string code)
+    {
+        if (sb == null || project == null || string.IsNullOrWhiteSpace(structureType) || string.IsNullOrWhiteSpace(code)) return;
+
+        sb.AppendLine();
+        sb.AppendLine("Project property list candidates matching " + structureType + NormalizeCode(code) + ":");
+
+        bool anyMatch = false;
+        object pagesObj = GetPropertyValue(project, "Pages");
+        Array pages = pagesObj as Array;
+        if (pages == null || pages.Length == 0)
+        {
+            sb.AppendLine("  (no project pages available)");
+            return;
+        }
+
+        KeyValuePair<string, string>[] fieldPairs = GetDesignationFieldPairs(structureType);
+        if (fieldPairs == null || fieldPairs.Length == 0)
+        {
+            sb.AppendLine("  (no designation field pairs available for structure type)");
+            return;
+        }
+
+        foreach (object page in pages)
+        {
+            if (page == null) continue;
+            object pageProperties = GetPropertyValue(page, "Properties");
+            if (pageProperties != null && AppendMatchingPropertyListInspection(sb, "  Page", page, pageProperties, fieldPairs, code))
+                anyMatch = true;
+
+            object funcsObj = GetPropertyValue(page, "Functions");
+            Array functions = funcsObj as Array;
+            if (functions == null || functions.Length == 0) continue;
+
+            foreach (object func in functions)
+            {
+                if (func == null) continue;
+                object funcProperties = GetPropertyValue(func, "Properties");
+                if (funcProperties != null && AppendMatchingPropertyListInspection(sb, "  Function", func, funcProperties, fieldPairs, code))
+                    anyMatch = true;
+            }
+        }
+
+        if (!anyMatch)
+            sb.AppendLine("  (no matching PagePropertyList / FunctionBasePropertyList values found)");
+    }
+
+    private static bool AppendMatchingPropertyListInspection(StringBuilder sb, string ownerLabel, object owner, object properties, KeyValuePair<string, string>[] fieldPairs, string code)
+    {
+        if (sb == null || properties == null || fieldPairs == null || fieldPairs.Length == 0 || string.IsNullOrWhiteSpace(code)) return false;
+
+        string matchedField = string.Empty;
+        foreach (var pair in fieldPairs)
+        {
+            string ownerCode = NormalizeCode(GetPropertiesPropertyText(properties, pair.Key));
+            if (!string.Equals(ownerCode, code, StringComparison.OrdinalIgnoreCase)) continue;
+            matchedField = pair.Key;
+            break;
+        }
+
+        if (string.IsNullOrWhiteSpace(matchedField)) return false;
+
+        sb.AppendLine(ownerLabel + ": " + (owner != null ? owner.GetType().FullName : "<null>") + " (matched " + matchedField + ")");
+        foreach (var pair in fieldPairs)
+        {
+            string raw = GetPropertiesPropertyText(properties, pair.Key);
+            string exists = PropertyExistsByIdentName(properties, pair.Key) ? "exists" : "missing";
+            sb.AppendLine("    " + pair.Key + " [" + exists + "] = " + (string.IsNullOrWhiteSpace(raw) ? "<empty>" : raw));
+        }
+
+        return true;
     }
 
     private static bool AppendLocationPropertyInspection(StringBuilder sb, object locationObj, object properties, string propertyName)
@@ -3734,7 +3917,7 @@ public class ManageStructureDescriptions_Extension
 
         foreach (ValidationItem issue in source)
         {
-            bool isChecked = string.Equals(issue.Status, "Mismatch", StringComparison.OrdinalIgnoreCase);
+            bool isChecked = IsActionableStatus(issue.Status);
             int rowIdx = grid.Rows.Add(false, issue.Identifier, issue.CurrentDescription, issue.CurrentLocale, issue.ExpectedDescription, issue.Status);
             DataGridViewRow row = grid.Rows[rowIdx];
             row.Cells["Apply"].Value = isChecked;

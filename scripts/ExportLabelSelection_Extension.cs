@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -31,6 +32,8 @@ public class ExportLabelSelection_Extension
     private const string BOM_FILE_PATTERN = " BOM.xlsm";
     private const string CONTEXT_MENU_DIALOG = "PmPageObjectTreeDialog";
     private const string CONTEXT_MENU_NAME = "1007";
+    private const string ERROR_LOG_FILE_NAME = "ExportLabelSelection_Error.log";
+    private static readonly object LOG_LOCK = new object();
     #endregion
 
     #region Registration
@@ -155,6 +158,7 @@ public class ExportLabelSelection_Extension
             }
             catch (Exception ex)
             {
+                WriteErrorLog("AutoTreat", "Unhandled exception in export/merge workflow.", ex);
                 MessageBox.Show("Error in ExportLabelSelection: " + ex.Message,
                     "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
@@ -368,80 +372,82 @@ public class ExportLabelSelection_Extension
     /// <returns>True if successful</returns>
     private bool AddLabelToBOM(string bomFilePath, string tempExportFile, string selectionDescription)
     {
-        object excelApp = null;
-        object bomWorkbook = null;
-        object exportWorkbook = null;
-        object bomWorksheets = null;
-        object newSheet = null;
-
         try
         {
-            Type excelType = Type.GetTypeFromProgID("Excel.Application");
-            if (excelType == null)
-            {
-                MessageBox.Show("Excel is not installed on this system.", "Excel Required",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return false;
-            }
+            string externalError;
+            bool success = AddLabelToBOMExternal(bomFilePath, tempExportFile, selectionDescription, out externalError);
+            if (success) return true;
 
-            excelApp = Activator.CreateInstance(excelType);
-            excelApp.GetType().InvokeMember("Visible", BindingFlags.SetProperty, null, excelApp, new object[] { false });
-
-            // Open both workbooks, then immediately release the Workbooks collection
-            object workbooks = excelApp.GetType().InvokeMember("Workbooks", BindingFlags.GetProperty, null, excelApp, null);
-            bomWorkbook    = workbooks.GetType().InvokeMember("Open", BindingFlags.InvokeMethod, null, workbooks, new object[] { bomFilePath });
-            exportWorkbook = workbooks.GetType().InvokeMember("Open", BindingFlags.InvokeMethod, null, workbooks, new object[] { tempExportFile });
-            Marshal.ReleaseComObject(workbooks);
-
-            // Get the single export sheet then release its collection immediately
-            object exportWorksheets = exportWorkbook.GetType().InvokeMember("Worksheets", BindingFlags.GetProperty, null, exportWorkbook, null);
-            object exportDataSheet  = exportWorksheets.GetType().InvokeMember("Item", BindingFlags.GetProperty, null, exportWorksheets, new object[] { 1 });
-            Marshal.ReleaseComObject(exportWorksheets);
-
-            // Copy export sheet to end of BOM workbook
-            bomWorksheets = bomWorkbook.GetType().InvokeMember("Worksheets", BindingFlags.GetProperty, null, bomWorkbook, null);
-            int sheetCount = (int)bomWorksheets.GetType().InvokeMember("Count", BindingFlags.GetProperty, null, bomWorksheets, null);
-            object lastSheet = bomWorksheets.GetType().InvokeMember("Item", BindingFlags.GetProperty, null, bomWorksheets, new object[] { sheetCount });
-            exportDataSheet.GetType().InvokeMember("Copy", BindingFlags.InvokeMethod, null, exportDataSheet, new object[] { Type.Missing, lastSheet });
-            Marshal.ReleaseComObject(exportDataSheet);
-            Marshal.ReleaseComObject(lastSheet);
-
-            // Rename the newly copied sheet (it becomes ActiveSheet after Copy)
-            newSheet = bomWorkbook.GetType().InvokeMember("ActiveSheet", BindingFlags.GetProperty, null, bomWorkbook, null);
-            string newSheetName = GetUniqueSheetName(bomWorksheets, selectionDescription);
-            newSheet.GetType().InvokeMember("Name", BindingFlags.SetProperty, null, newSheet, new object[] { newSheetName });
-
-            // Close export workbook (no save), save and close BOM
-            exportWorkbook.GetType().InvokeMember("Close", BindingFlags.InvokeMethod, null, exportWorkbook, new object[] { false });
-            bomWorkbook.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, bomWorkbook, null);
-            bomWorkbook.GetType().InvokeMember("Close", BindingFlags.InvokeMethod, null, bomWorkbook, new object[] { false });
-
-            return true;
+            WriteErrorLog("AddLabelToBOM", externalError, null);
+            MessageBox.Show("Error adding label to BOM: " + externalError + "\n\nError log:\n" + GetErrorLogPath(), "BOM Error",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
         }
         catch (Exception ex)
         {
+            WriteErrorLog("AddLabelToBOM", "Unhandled exception while adding label to BOM.", ex);
             MessageBox.Show("Error adding label to BOM: " + ex.Message, "BOM Error",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Runs BOM merge in an external PowerShell process to isolate Excel COM from EPLAN host.
+    /// </summary>
+    private bool AddLabelToBOMExternal(string bomFilePath, string tempExportFile, string selectionDescription, out string errorText)
+    {
+        errorText = string.Empty;
+        string scriptPath = string.Empty;
+
+        try
+        {
+            scriptPath = Path.Combine(Path.GetTempPath(), "ExportLabelSelection_MergeBom.ps1");
+            File.WriteAllText(scriptPath, GetBomMergePowerShellScript());
+
+            ProcessStartInfo psi = new ProcessStartInfo();
+            psi.FileName = "powershell.exe";
+            psi.Arguments =
+                "-NoProfile -ExecutionPolicy Bypass -File " + QuotePowerShellArgument(scriptPath) +
+                " -BomFilePath " + QuotePowerShellArgument(bomFilePath) +
+                " -ExportFilePath " + QuotePowerShellArgument(tempExportFile) +
+                " -SheetNameBase " + QuotePowerShellArgument(selectionDescription);
+            psi.UseShellExecute = false;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.CreateNoWindow = true;
+
+            using (Process process = Process.Start(psi))
+            {
+                string stdOut = process.StandardOutput.ReadToEnd();
+                string stdErr = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+
+                if (process.ExitCode == 0)
+                    return true;
+
+                errorText = "External BOM merge failed (exit code " + process.ExitCode + ").";
+                if (!string.IsNullOrWhiteSpace(stdOut)) errorText += "\n\nStdOut:\n" + stdOut.Trim();
+                if (!string.IsNullOrWhiteSpace(stdErr)) errorText += "\n\nStdErr:\n" + stdErr.Trim();
+                return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorText = "Failed to execute external BOM merge: " + ex.Message;
+            WriteErrorLog("AddLabelToBOMExternal", "Failed to run PowerShell merge helper.", ex);
+            return false;
+        }
         finally
         {
-            if (newSheet != null)       try { Marshal.ReleaseComObject(newSheet); }       catch { }
-            if (bomWorksheets != null)  try { Marshal.ReleaseComObject(bomWorksheets); }  catch { }
-            if (exportWorkbook != null)
+            try
             {
-                try { exportWorkbook.GetType().InvokeMember("Close", BindingFlags.InvokeMethod, null, exportWorkbook, new object[] { false }); } catch { }
-                try { Marshal.ReleaseComObject(exportWorkbook); } catch { }
+                if (!string.IsNullOrEmpty(scriptPath) && File.Exists(scriptPath))
+                    File.Delete(scriptPath);
             }
-            if (bomWorkbook != null)
+            catch
             {
-                try { bomWorkbook.GetType().InvokeMember("Close", BindingFlags.InvokeMethod, null, bomWorkbook, new object[] { false }); } catch { }
-                try { Marshal.ReleaseComObject(bomWorkbook); } catch { }
-            }
-            if (excelApp != null)
-            {
-                try { excelApp.GetType().InvokeMember("Quit", BindingFlags.InvokeMethod, null, excelApp, null); } catch { }
-                try { Marshal.ReleaseComObject(excelApp); } catch { }
+                // Cleanup failure is non-critical.
             }
         }
     }
@@ -496,6 +502,170 @@ public class ExportLabelSelection_Extension
         catch
         {
             return false; // Sheet doesn't exist
+        }
+    }
+
+    /// <summary>
+    /// Quotes a value for PowerShell command-line argument passing.
+    /// </summary>
+    private string QuotePowerShellArgument(string value)
+    {
+        if (value == null) value = string.Empty;
+        return "\"" + value.Replace("\"", "\"\"") + "\"";
+    }
+
+    /// <summary>
+    /// Returns the BOM merge helper PowerShell script.
+    /// </summary>
+    private string GetBomMergePowerShellScript()
+    {
+        return
+@"param(
+    [Parameter(Mandatory=$true)][string]$BomFilePath,
+    [Parameter(Mandatory=$true)][string]$ExportFilePath,
+    [Parameter(Mandatory=$true)][string]$SheetNameBase
+)
+
+$ErrorActionPreference = 'Stop'
+$excel = $null
+$bom = $null
+$export = $null
+$bomSheets = $null
+$exportSheet = $null
+$lastSheet = $null
+$newSheet = $null
+
+function Get-UniqueSheetName {
+    param(
+        [Parameter(Mandatory=$true)]$Worksheets,
+        [Parameter(Mandatory=$true)][string]$BaseName
+    )
+
+    $name = $BaseName
+    $counter = 1
+
+    while ($true) {
+        $exists = $false
+        try { $null = $Worksheets.Item($name); $exists = $true } catch { $exists = $false }
+        if (-not $exists) { return $name }
+
+        $suffix = '_' + $counter
+        $maxLen = 31 - $suffix.Length
+        $prefix = if ($BaseName.Length -gt $maxLen) { $BaseName.Substring(0, $maxLen) } else { $BaseName }
+        $name = $prefix + $suffix
+
+        $counter++
+        if ($counter -gt 100) {
+            $rand = Get-Random -Minimum 100 -Maximum 999
+            $prefix2 = if ($BaseName.Length -gt 27) { $BaseName.Substring(0, 27) } else { $BaseName }
+            return $prefix2 + '_' + $rand
+        }
+    }
+}
+
+try {
+    $excel = New-Object -ComObject Excel.Application
+    $excel.DisplayAlerts = $false
+    $excel.ScreenUpdating = $false
+
+    $bom = $excel.Workbooks.Open($BomFilePath, $null, $false)
+    $export = $excel.Workbooks.Open($ExportFilePath, $null, $true)
+
+    $bomSheets = $bom.Worksheets
+    $exportSheet = $export.Worksheets.Item(1)
+    $lastSheet = $bomSheets.Item($bomSheets.Count)
+
+    $exportSheet.Copy([System.Type]::Missing, $lastSheet)
+    $newSheet = $bom.ActiveSheet
+    $newSheet.Name = Get-UniqueSheetName -Worksheets $bomSheets -BaseName $SheetNameBase
+
+    $export.Close($false)
+    $bom.Save()
+    $bom.Close($false)
+    exit 0
+}
+catch {
+    $ex = $_.Exception
+    $hr = 'N/A'
+    if ($ex -and $ex.HResult) {
+        $hr = ('0x{0:X8}' -f ($ex.HResult -band 0xffffffff))
+    }
+
+    Write-Output ('ERROR: ' + $ex.Message)
+    Write-Output ('TYPE: ' + $ex.GetType().FullName)
+    Write-Output ('HRESULT: ' + $hr)
+    exit 2
+}
+finally {
+    if ($newSheet -ne $null) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($newSheet) } catch {} }
+    if ($lastSheet -ne $null) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($lastSheet) } catch {} }
+    if ($exportSheet -ne $null) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($exportSheet) } catch {} }
+    if ($bomSheets -ne $null) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($bomSheets) } catch {} }
+
+    if ($export -ne $null) {
+        try { $export.Close($false) } catch {}
+        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($export) } catch {}
+    }
+    if ($bom -ne $null) {
+        try { $bom.Close($false) } catch {}
+        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($bom) } catch {}
+    }
+    if ($excel -ne $null) {
+        try { $excel.Quit() } catch {}
+        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($excel) } catch {}
+    }
+
+    [GC]::Collect()
+    [GC]::WaitForPendingFinalizers()
+}";
+    }
+
+    /// <summary>
+    /// Returns the log file path in the active project's DOC folder.
+    /// </summary>
+    private string GetErrorLogPath()
+    {
+        string projectPath = PathMap.SubstitutePath("$(PROJECTPATH)");
+        string docFolderPath = Path.Combine(projectPath, "DOC");
+
+        if (!Directory.Exists(docFolderPath))
+            Directory.CreateDirectory(docFolderPath);
+
+        return Path.Combine(docFolderPath, ERROR_LOG_FILE_NAME);
+    }
+
+    /// <summary>
+    /// Appends a timestamped error entry for troubleshooting.
+    /// </summary>
+    private void WriteErrorLog(string stage, string message, Exception ex)
+    {
+        try
+        {
+            string logPath = GetErrorLogPath();
+            string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
+            string hresult = ex != null ? "0x" + ex.HResult.ToString("X8") : "N/A";
+            string exceptionType = ex != null ? ex.GetType().FullName : "N/A";
+            string exceptionMessage = ex != null ? ex.Message : "N/A";
+            string stackTrace = ex != null ? ex.StackTrace : "N/A";
+
+            string logEntry =
+                "[" + timestamp + "]" + Environment.NewLine +
+                "Stage: " + stage + Environment.NewLine +
+                "Message: " + message + Environment.NewLine +
+                "HResult: " + hresult + Environment.NewLine +
+                "ExceptionType: " + exceptionType + Environment.NewLine +
+                "ExceptionMessage: " + exceptionMessage + Environment.NewLine +
+                "StackTrace:" + Environment.NewLine + stackTrace + Environment.NewLine +
+                "----------------------------------------" + Environment.NewLine;
+
+            lock (LOG_LOCK)
+            {
+                File.AppendAllText(logPath, logEntry);
+            }
+        }
+        catch
+        {
+            // Logging must never interrupt script execution.
         }
     }
     #endregion
