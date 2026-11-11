@@ -22,12 +22,11 @@ using Eplan.EplApi.Scripting;
 /// <summary>
 /// Extension to add clipboard image functionality to EPLAN editor
 /// </summary>
-public class PasteImageFromClipBoard_Extension
+public class PasteImageFromClipboardExtension
 {
     #region Constants
     private const string CONTEXT_MENU_DIALOG = "Editor";
     private const string CONTEXT_MENU_NAME = "Ged";
-    private const string ACTION_CLIPBOARD_IMAGE = "ClipboardImage";
     private const string COMPANY_PREFIX = "JEUS"; // Change this to your company name or initials
     private const string IMAGE_FORMAT = ".png";
     #endregion
@@ -69,27 +68,16 @@ public class PasteImageFromClipBoard_Extension
             ContextMenuName = CONTEXT_MENU_NAME
         };
 
-        contextMenu.AddMenuItem(menuLocation, "Insert Image from Clipboard", ACTION_CLIPBOARD_IMAGE, false, false);
+        contextMenu.AddMenuItem(menuLocation, "Insert Image from Clipboard", "ClipboardImage", false, false);
     }
     #endregion
 
     #region Action Methods
-    [DeclareAction(ACTION_CLIPBOARD_IMAGE)]
+    [DeclareAction("ClipboardImage")]
     public void InsertClipboardImage()
     {
         try
         {
-            // Guard: no project is open if path variable is unresolved
-            if (string.IsNullOrEmpty(PathMap.SubstitutePath("$(PROJECTNAME)")))
-            {
-                MessageBox.Show(
-                    "No project is currently open.",
-                    "Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-                return;
-            }
-
             if (!Clipboard.ContainsImage())
             {
                 MessageBox.Show(
@@ -114,12 +102,6 @@ public class PasteImageFromClipBoard_Extension
                 MessageBoxIcon.Error
             );
         }
-    }
-
-    [Start]
-    public void Function()
-    {
-        InsertClipboardImage();
     }
     #endregion
 

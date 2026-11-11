@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -9,21 +7,12 @@ using Eplan.EplApi.ApplicationFramework;
 using Eplan.EplApi.Scripting;
 using Eplan.EplApi.Gui;
 
-/// <summary>
-/// Extension for exporting EPLAN projects to PDF by scheme with options for reports and naming conventions.
-/// Provides both "Export PDF Rev" and "Export PDF by Scheme" actions.
-/// </summary>
-public class ExportPDFByScheme_Extension
+public class ExportProjectPDF_Extension
 {
     #region Constants
     private const string TAB_NAME_EN = "Tools";
     private const string TAB_NAME_DE = "Extras";
     private const string GROUP_NAME = "Scripts";
-    private const string ACTION_EXPORT_PDF_REV = "ExportPDFRev";
-    private const string ACTION_EXPORT_PDF_BY_SCHEME = "ExportPDFByScheme";
-    private const string COMMAND_PDF_REV = "Export PDF Rev";
-    private const string COMMAND_PDF_BY_SCHEME = "Export PDF by Scheme";
-    private const string JOB_NUMBER_PROPERTY_ID = "10013";
     #endregion
 
     #region Registration
@@ -105,513 +94,221 @@ public class ExportPDFByScheme_Extension
     }
 
     /// <summary>
-    /// Sets up the ribbon interface with PDF export buttons
+    /// Sets up the ribbon interface with the Export PDF Rev button
     /// </summary>
     private void SetupRibbonInterface()
     {
         try
         {
-            using (var ribbonBar = new RibbonBar(true))
+            RibbonBar ribbonBar = new RibbonBar();
+            if (ribbonBar == null)
             {
-                var ribbonTab = ribbonBar.GetTab(GetTabName()) ?? ribbonBar.AddTab(GetTabName());
-                var ribbonCommandGroup = ribbonTab.GetCommandGroup(GROUP_NAME) ?? ribbonTab.AddCommandGroup(GROUP_NAME);
-
-                // Remove existing commands to prevent duplicates on script reload
-                var existingRevCmd = ribbonCommandGroup.GetCommand(ACTION_EXPORT_PDF_REV);
-                if (existingRevCmd != null) existingRevCmd.Remove();
-                
-                var existingSchemeCmd = ribbonCommandGroup.GetCommand(ACTION_EXPORT_PDF_BY_SCHEME);
-                if (existingSchemeCmd != null) existingSchemeCmd.Remove();
-
-                ribbonCommandGroup.AddCommand(COMMAND_PDF_REV, ACTION_EXPORT_PDF_REV, new RibbonIcon(CommandIcon.Application));
-                ribbonCommandGroup.AddCommand(COMMAND_PDF_BY_SCHEME, ACTION_EXPORT_PDF_BY_SCHEME, new RibbonIcon(CommandIcon.Application));
+                MessageBox.Show("Failed to create RibbonBar instance.", "Ribbon Error");
+                return;
             }
+
+            // Try to find existing Tools tab using GetTabName() method for consistency
+            RibbonTab toolsTab = ribbonBar.GetTab(GetTabName(), true);
+            
+            if (toolsTab == null)
+            {
+                // Create Tools tab if it doesn't exist
+                toolsTab = ribbonBar.AddTab(GetTabName());
+            }
+
+            if (toolsTab == null)
+            {
+                MessageBox.Show("Failed to find or create Tools tab.", "Ribbon Error");
+                return;
+            }
+
+            // Try to find existing Scripts group
+            RibbonCommandGroup scriptsGroup = toolsTab.GetCommandGroup(GROUP_NAME);
+            
+            if (scriptsGroup == null)
+            {
+                // Create Scripts group if it doesn't exist
+                scriptsGroup = toolsTab.AddCommandGroup(GROUP_NAME);
+            }
+
+            if (scriptsGroup == null)
+            {
+                MessageBox.Show("Failed to find or create Scripts group in Tools tab.", "Ribbon Error");
+                return;
+            }
+
+            // Remove existing commands to prevent duplicates
+            try
+            {
+                foreach (var cmd in scriptsGroup.Commands)
+                {
+                    if (cmd.Value.ActionCommandLine == "ExportPDFRev" || cmd.Value.ActionCommandLine == "ExportPDFByScheme")
+                    {
+                        cmd.Value.Remove();
+                    }
+                }
+            }
+            catch { }
+
+            // Add Export PDF Rev button
+            scriptsGroup.AddCommand("Export PDF Rev", "ExportPDFRev", new RibbonIcon(CommandIcon.Application));
+            // Add Exporty By Scheme button
+            scriptsGroup.AddCommand("Exporty By Scheme", "ExportPDFByScheme", new RibbonIcon(CommandIcon.Application));
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                string.Format("Ribbon setup error: {0}\n\nStack trace: {1}", ex.Message, ex.StackTrace),
-                "Ribbon Setup Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            MessageBox.Show(string.Format("Ribbon setup error: {0}\n\nStack trace: {1}", ex.Message, ex.StackTrace), "Ribbon Setup Error");
         }
     }
 
     /// <summary>
-    /// Removes this script's commands from the ribbon interface
+    /// Removes only this script's command from the ribbon interface
     /// </summary>
     private void RemoveRibbonInterface()
     {
         try
         {
-            using (var ribbonBar = new RibbonBar(true))
+            RibbonBar ribbonBar = new RibbonBar();
+            if (ribbonBar == null) return;
+
+            RibbonTab toolsTab = ribbonBar.GetTab(GetTabName(), true);
+            if (toolsTab == null) return;
+
+            RibbonCommandGroup scriptsGroup = toolsTab.GetCommandGroup(GROUP_NAME);
+            if (scriptsGroup == null) return;
+
+            // Remove only our specific commands, leave other scripts' commands intact
+            try
             {
-                var ribbonTab = ribbonBar.GetTab(GetTabName());
-                if (ribbonTab == null) return;
-
-                var ribbonCommandGroup = ribbonTab.GetCommandGroup(GROUP_NAME);
-                if (ribbonCommandGroup == null) return;
-
-                var existingRevCmd = ribbonCommandGroup.GetCommand(ACTION_EXPORT_PDF_REV);
-                if (existingRevCmd != null) existingRevCmd.Remove();
-                
-                var existingSchemeCmd = ribbonCommandGroup.GetCommand(ACTION_EXPORT_PDF_BY_SCHEME);
-                if (existingSchemeCmd != null) existingSchemeCmd.Remove();
+                foreach (var cmd in scriptsGroup.Commands)
+                {
+                    if (cmd.Value.ActionCommandLine == "ExportPDFRev" || cmd.Value.ActionCommandLine == "ExportPDFByScheme")
+                    {
+                        cmd.Value.Remove();
+                    }
+                }
             }
+            catch { }
         }
-        catch
+        catch (Exception ex)
         {
-            // Silent catch during unregistration to avoid interfering with EPLAN shutdown
+            MessageBox.Show(string.Format("Ribbon removal error: {0}\n\nStack trace: {1}", ex.Message, ex.StackTrace), "Ribbon Removal Error");
         }
     }
-    #endregion
 
-    #region Main Action Methods
-
-    [DeclareAction(ACTION_EXPORT_PDF_BY_SCHEME)]
+    [DeclareAction("ExportPDFByScheme")]
     public void ExportPDFByScheme()
     {
-        // ── Pre-flight checks ──────────────────────────────────────────────
-        if (!GetProjectInfo(out string projectName, out string projectPath))
-            return;
-
-        if (!GetRevision(out string revision))
-            return;
-
-        string[] schemes = new string[] { "Default", "Production", "Software", "Installation", "Only Revision" };
-        string[] selectedSchemes = PromptForSchemes(schemes);
-        if (selectedSchemes == null || selectedSchemes.Length == 0)
-            return;
-
-        if (!PromptGenerateReports(out bool shouldGenerateReports))
-            return;
-
-        // ── Main work ──────────────────────────────────────────────────────
-        var generatedFiles = new List<string>();
-        string docPath = PathMap.SubstitutePath("$(DOC)");
-
         try
         {
-            if (shouldGenerateReports)
+            string projectName = PathMap.SubstitutePath("$(PROJECTNAME)");
+            if (string.IsNullOrEmpty(projectName))
             {
-                if (!GenerateProjectReports())
+                MessageBox.Show("No project is currently open.", "Error");
+                return;
+            }
+
+            // Get job number for revision extraction
+            CommandLineInterpreter cli = new CommandLineInterpreter();
+            ActionCallingContext jobCtx = new ActionCallingContext();
+            jobCtx.AddParameter("PropertyId", "10013"); // Job number property ID
+            jobCtx.AddParameter("PropertyIndex", "0");
+            cli.Execute("XEsGetProjectPropertyAction", jobCtx);
+            string jobNumber = string.Empty;
+            jobCtx.GetParameter("PropertyValue", ref jobNumber);
+
+            // Extract revision from job number
+            string revision = ExtractRevision(jobNumber);
+            if (string.IsNullOrEmpty(revision))
+            {
+                // Prompt user to enter revision name
+                string userRevision = PromptForRevision();
+                if (string.IsNullOrEmpty(userRevision))
                 {
-                    if (MessageBox.Show(
+                    // User cancelled or entered empty string
+                    return;
+                }
+                revision = userRevision;
+            }
+
+            // Let user select one or more schemes
+            string[] schemes = new string[] { "Default", "Production", "Software", "Installation", "Only Revision" };
+            var selectedSchemes = PromptForSchemes(schemes);
+            if (selectedSchemes == null || selectedSchemes.Length == 0)
+                return;
+
+            // Ask user if they want to generate reports before PDF export
+            DialogResult generateReportsResult = MessageBox.Show(
+                "Do you want to generate project reports before exporting the PDF?\n\n" +
+                "• Yes: Generate reports first, then export PDF\n" +
+                "• No: Export PDF only (faster)\n" +
+                "• Cancel: Cancel the operation",
+                "Generate Reports?",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Question);
+
+            if (generateReportsResult == DialogResult.Cancel)
+            {
+                return; // User cancelled the operation
+            }
+
+            if (generateReportsResult == DialogResult.Yes)
+            {
+                // Generate project reports before PDF export
+                bool reportsGenerated = GenerateProjectReports();
+                if (!reportsGenerated)
+                {
+                    DialogResult continueResult = MessageBox.Show(
                         "Project reports generation failed or was cancelled.\n\nDo you want to continue with PDF export anyway?",
                         "Reports Generation Issue",
                         MessageBoxButtons.YesNo,
-                        MessageBoxIcon.Warning) == DialogResult.No)
+                        MessageBoxIcon.Warning);
+
+                    if (continueResult == DialogResult.No)
                     {
                         return;
                     }
                 }
             }
 
+            var generatedFiles = new System.Collections.Generic.List<string>();
+            string docPath = PathMap.SubstitutePath("$(DOC)");
             foreach (var schemeName in selectedSchemes)
             {
-                string pdfFileName = BuildPdfFileName(projectName, schemeName, revision);
+                bool isDefaultScheme = IsDefaultScheme(schemeName);
+                string pdfFileName = isDefaultScheme
+                    ? string.Format("{0} {1}", projectName.Trim(), revision.Trim())
+                    : string.Format("{0} ({1}) {2}", projectName.Trim(), schemeName, revision.Trim());
+                string fullFilePath = Path.Combine(docPath, pdfFileName) + ".pdf";
                 if (ExportProjectToPDFByScheme(pdfFileName, schemeName))
                 {
-                    string fullFilePath = Path.Combine(docPath, pdfFileName + ".pdf");
                     if (File.Exists(fullFilePath))
                         generatedFiles.Add(fullFilePath);
                 }
             }
+
+            if (generatedFiles.Count > 0)
+            {
+                // Show a single completion dialog listing all files, with Copy to Clipboard button
+                ShowExportCompleteDialogMultiple(generatedFiles, docPath);
+            }
+            else
+            {
+                MessageBox.Show("No PDF files were generated.", "Export Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Error during PDF export: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return;
+            MessageBox.Show(string.Format("An error occurred: {0}", ex.Message), "Error");
         }
 
-        // ── Post-completion ───────────────────────────────────────────────
-        if (generatedFiles.Count > 0)
-        {
-            ShowExportCompleteDialogMultiple(generatedFiles, docPath);
-        }
-        else
-        {
-            MessageBox.Show("No PDF files were generated.", "Export Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-    }
-
-    [DeclareAction(ACTION_EXPORT_PDF_REV)]
-    public void ExportPDFRev()
-    {
-        // ── Pre-flight checks ──────────────────────────────────────────────
-        if (!GetProjectInfo(out string projectName, out string projectPath))
-            return;
-
-        if (!GetRevision(out string revision))
-            return;
-
-        if (!PromptGenerateReports(out bool shouldGenerateReports))
-            return;
-
-        // ── Main work ──────────────────────────────────────────────────────
-        try
-        {
-            if (shouldGenerateReports)
-            {
-                if (!GenerateProjectReports())
-                {
-                    if (MessageBox.Show(
-                        "Project reports generation failed or was cancelled.\n\nDo you want to continue with PDF export anyway?",
-                        "Reports Generation Issue",
-                        MessageBoxButtons.YesNo,
-                        MessageBoxIcon.Warning) == DialogResult.No)
-                    {
-                        return;
-                    }
-                }
-            }
-
-            string pdfFileName = $"{projectName.Trim()} {revision.Trim()}";
-            ExportProjectToPDFDefault(pdfFileName);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Error during PDF export: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
-    [Start]
-    public void Function()
-    {
-        ExportPDFRev();
-    }
-
-    #endregion
-
-    #region Preflight Check Helpers
-
-    /// <summary>
-    /// Gets project information from EPLAN
-    /// </summary>
-    /// <returns>True if project info retrieved successfully</returns>
-    private bool GetProjectInfo(out string projectName, out string projectPath)
-    {
-        projectName = PathMap.SubstitutePath("$(PROJECTNAME)");
-        projectPath = PathMap.SubstitutePath("$(PROJECTPATH)");
-
-        if (string.IsNullOrEmpty(projectName) || string.IsNullOrEmpty(projectPath))
-        {
-            MessageBox.Show(
-                "No project is currently open.",
-                "Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
-            return false;
-        }
-        return true;
     }
 
     /// <summary>
-    /// Gets or prompts for project revision
+    /// Prompts the user to select one or more schemes to export
     /// </summary>
-    /// <returns>True if revision obtained, false if cancelled</returns>
-    private bool GetRevision(out string revision)
-    {
-        revision = ExtractRevisionFromJobNumber();
-        
-        if (string.IsNullOrEmpty(revision))
-        {
-            revision = PromptForRevision();
-            if (string.IsNullOrEmpty(revision))
-                return false; // User cancelled
-        }
-        return true;
-    }
-
-    /// <summary>
-    /// Prompts user whether to generate reports
-    /// </summary>
-    /// <returns>True if user didn't cancel, false otherwise</returns>
-    private bool PromptGenerateReports(out bool shouldGenerate)
-    {
-        DialogResult result = MessageBox.Show(
-            "Do you want to generate project reports before exporting the PDF?\n\n" +
-            "• Yes: Generate reports first, then export PDF\n" +
-            "• No: Export PDF only (faster)\n" +
-            "• Cancel: Cancel the operation",
-            "Generate Reports?",
-            MessageBoxButtons.YesNoCancel,
-            MessageBoxIcon.Question);
-
-        shouldGenerate = (result == DialogResult.Yes);
-        return (result != DialogResult.Cancel);
-    }
-
-    #endregion
-
-    #region PDF Export Helpers
-
-    /// <summary>
-    /// Builds the PDF filename based on project name, scheme, and revision
-    /// </summary>
-    private string BuildPdfFileName(string projectName, string schemeName, string revision)
-    {
-        if (IsDefaultScheme(schemeName))
-            return $"{projectName.Trim()} {revision.Trim()}";
-        else
-            return $"{projectName.Trim()} ({schemeName}) {revision.Trim()}";
-    }
-
-    /// <summary>
-    /// Exports project to PDF by specific scheme
-    /// </summary>
-    private bool ExportProjectToPDFByScheme(string fileName, string schemeName)
-    {
-        try
-        {
-            string docPath = PathMap.SubstitutePath("$(DOC)");
-            string fullFilePath = Path.Combine(docPath, fileName) + ".pdf";
-
-            if (!PrepareExportFile(fullFilePath))
-                return false;
-
-            using (var progress = new Progress("PDF Export"))
-            {
-                progress.SetAllowCancel(false);
-                progress.BeginPart(100, "Exporting PDF by scheme...");
-                progress.ShowImmediately();
-
-                CommandLineInterpreter cli = new CommandLineInterpreter();
-                ActionCallingContext ctx = new ActionCallingContext();
-                
-                ctx.AddParameter("TYPE", "PDFPROJECTSCHEME");
-                ctx.AddParameter("EXPORTFILE", Path.Combine(docPath, fileName));
-                ctx.AddParameter("EXPORTSCHEME", IsDefaultScheme(schemeName) ? "EPLAN_default_value" : schemeName);
-                
-                cli.Execute("export", ctx);
-                progress.EndPart(true);
-            }
-
-            if (File.Exists(fullFilePath))
-                return true;
-
-            MessageBox.Show(
-                $"Export command completed but no PDF file was created.\n\nExpected: {fullFilePath}",
-                "Export Warning",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
-            return false;
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"PDF export failed: {ex.Message}", "Export Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Exports project to PDF using default scheme
-    /// </summary>
-    private bool ExportProjectToPDFDefault(string fileName)
-    {
-        try
-        {
-            string docPath = PathMap.SubstitutePath("$(DOC)");
-            string fullFilePath = Path.Combine(docPath, fileName) + ".pdf";
-
-            if (!PrepareExportFile(fullFilePath))
-                return false;
-
-            using (var progress = new Progress("PDF Export"))
-            {
-                progress.SetAllowCancel(false);
-                progress.BeginPart(100, "Exporting PDF...");
-                progress.ShowImmediately();
-
-                CommandLineInterpreter cli = new CommandLineInterpreter();
-                ActionCallingContext ctx = new ActionCallingContext();
-                
-                ctx.AddParameter("TYPE", "PDFPROJECTSCHEME");
-                ctx.AddParameter("EXPORTFILE", Path.Combine(docPath, fileName));
-                ctx.AddParameter("EXPORTSCHEME", "EPLAN_default_value");
-                
-                cli.Execute("export", ctx);
-                progress.EndPart(true);
-            }
-
-            if (File.Exists(fullFilePath))
-            {
-                ShowExportCompleteDialog(fileName, docPath, fullFilePath);
-                return true;
-            }
-
-            MessageBox.Show(
-                $"Export command completed but no PDF file was created.\n\nExpected: {fullFilePath}",
-                "Export Warning",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
-            return false;
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"PDF export failed: {ex.Message}", "Export Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Prepares a file for export (checks if exists, prompts for overwrite)
-    /// </summary>
-    private bool PrepareExportFile(string filePath)
-    {
-        if (!File.Exists(filePath))
-            return true;
-
-        DialogResult result = MessageBox.Show(
-            $"The PDF file already exists:\n{filePath}\n\nDo you want to overwrite it?",
-            "File Already Exists",
-            MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question);
-
-        if (result == DialogResult.No)
-            return false;
-
-        try
-        {
-            File.Delete(filePath);
-            System.Threading.Thread.Sleep(100);
-            
-            if (File.Exists(filePath))
-            {
-                MessageBox.Show(
-                    "File deletion failed - file still exists. Export cancelled.",
-                    "Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-                return false;
-            }
-            return true;
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(
-                $"Could not delete existing file: {ex.Message}\n\n" +
-                "Possible causes:\n" +
-                "• The PDF file is currently open in a PDF viewer\n" +
-                "• The file is being previewed in Windows Explorer\n" +
-                "• The file is being used by another application\n\n" +
-                "Please close the file and try again.",
-                "Delete Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
-            return false;
-        }
-    }
-
-    #endregion
-
-    #region User Interaction Helpers
-
-    /// <summary>
-    /// Extracts revision from EPLAN job number
-    /// </summary>
-    private string ExtractRevisionFromJobNumber()
-    {
-        try
-        {
-            CommandLineInterpreter cli = new CommandLineInterpreter();
-            ActionCallingContext ctx = new ActionCallingContext();
-            ctx.AddParameter("PropertyId", JOB_NUMBER_PROPERTY_ID);
-            ctx.AddParameter("PropertyIndex", "0");
-            cli.Execute("XEsGetProjectPropertyAction", ctx);
-            
-            string jobNumber = string.Empty;
-            ctx.GetParameter("PropertyValue", ref jobNumber);
-
-            return ExtractRevision(jobNumber);
-        }
-        catch
-        {
-            return string.Empty;
-        }
-    }
-
-    /// <summary>
-    /// Extracts revision from job number string (expects format like "F7000 RevA")
-    /// </summary>
-    private string ExtractRevision(string jobNumber)
-    {
-        if (string.IsNullOrEmpty(jobNumber))
-            return string.Empty;
-
-        try
-        {
-            string[] parts = jobNumber.Split(' ');
-            return (parts != null && parts.Length > 1) ? parts[parts.Length - 1].Trim() : string.Empty;
-        }
-        catch
-        {
-            return string.Empty;
-        }
-    }
-
-    /// <summary>
-    /// Prompts user to enter revision name
-    /// </summary>
-    private string PromptForRevision()
-    {
-        using (Form form = new Form())
-        {
-            form.Text = "Enter Revision";
-            form.Width = 400;
-            form.Height = 150;
-            form.StartPosition = FormStartPosition.CenterScreen;
-            form.FormBorderStyle = FormBorderStyle.FixedDialog;
-            form.MaximizeBox = false;
-            form.MinimizeBox = false;
-            form.TopMost = true;
-
-            Label label = new Label
-            {
-                Text = "No revision found in job number.\nPlease enter the revision name:",
-                Location = new Point(20, 20),
-                Width = 350,
-                Height = 40
-            };
-            form.Controls.Add(label);
-
-            TextBox textBox = new TextBox
-            {
-                Text = "RevA",
-                Location = new Point(20, 65),
-                Width = 250
-            };
-            textBox.SelectAll();
-            form.Controls.Add(textBox);
-
-            Button okButton = new Button
-            {
-                Text = "OK",
-                Location = new Point(280, 63),
-                Width = 75,
-                DialogResult = DialogResult.OK
-            };
-            form.Controls.Add(okButton);
-
-            Button cancelButton = new Button
-            {
-                Text = "Cancel",
-                Location = new Point(280, 90),
-                Width = 75,
-                DialogResult = DialogResult.Cancel
-            };
-            form.Controls.Add(cancelButton);
-
-            form.AcceptButton = okButton;
-            form.CancelButton = cancelButton;
-
-            return (form.ShowDialog() == DialogResult.OK) ? textBox.Text?.Trim() ?? string.Empty : string.Empty;
-        }
-    }
-
-    /// <summary>
-    /// Prompts user to select which PDF schemes to export
-    /// </summary>
+    /// <param name="schemes">Array of available scheme names</param>
+    /// <returns>Array of selected scheme names, or null if cancelled</returns>
     private string[] PromptForSchemes(string[] schemes)
     {
         using (Form form = new Form())
@@ -623,43 +320,34 @@ public class ExportPDFByScheme_Extension
             form.FormBorderStyle = FormBorderStyle.FixedDialog;
             form.MaximizeBox = false;
             form.MinimizeBox = false;
-            form.TopMost = true;
 
-            Label label = new Label
-            {
-                Text = "Select which PDF schemes to export:",
-                Location = new Point(20, 15),
-                Width = 300
-            };
+            Label label = new Label();
+            label.Text = "Select which PDF schemes to export:";
+            label.Location = new System.Drawing.Point(20, 15);
+            label.Width = 300;
             form.Controls.Add(label);
 
-            CheckedListBox checkedListBox = new CheckedListBox
-            {
-                Location = new Point(20, 40),
-                Width = 290,
-                Height = 80,
-                CheckOnClick = true
-            };
+            CheckedListBox checkedListBox = new CheckedListBox();
+            checkedListBox.Location = new System.Drawing.Point(20, 40);
+            checkedListBox.Width = 290;
+            checkedListBox.Height = 80;
+            checkedListBox.CheckOnClick = true;
             foreach (var scheme in schemes)
-                checkedListBox.Items.Add(scheme, true);
+                checkedListBox.Items.Add(scheme, true); // Default: all checked
             form.Controls.Add(checkedListBox);
 
-            Button okButton = new Button
-            {
-                Text = "OK",
-                Location = new Point(140, 140),
-                Width = 75,
-                DialogResult = DialogResult.OK
-            };
+            Button okButton = new Button();
+            okButton.Text = "OK";
+            okButton.Location = new System.Drawing.Point(140, 140);
+            okButton.Width = 75;
+            okButton.DialogResult = DialogResult.OK;
             form.Controls.Add(okButton);
 
-            Button cancelButton = new Button
-            {
-                Text = "Cancel",
-                Location = new Point(235, 140),
-                Width = 75,
-                DialogResult = DialogResult.Cancel
-            };
+            Button cancelButton = new Button();
+            cancelButton.Text = "Cancel";
+            cancelButton.Location = new System.Drawing.Point(235, 140);
+            cancelButton.Width = 75;
+            cancelButton.DialogResult = DialogResult.Cancel;
             form.Controls.Add(cancelButton);
 
             form.AcceptButton = okButton;
@@ -667,57 +355,548 @@ public class ExportPDFByScheme_Extension
 
             if (form.ShowDialog() == DialogResult.OK)
             {
-                var selected = new List<string>();
+                var selected = new System.Collections.Generic.List<string>();
                 foreach (var item in checkedListBox.CheckedItems)
                     selected.Add(item.ToString());
                 return selected.ToArray();
             }
-            return null;
+            else
+            {
+                return null;
+            }
         }
     }
-
     /// <summary>
-    /// Checks if a scheme name is the default scheme
+    /// Exports the current project to PDF using the specified filename and scheme
     /// </summary>
+    /// <param name="fileName">The filename for the PDF (without .pdf extension)</param>
+    /// <param name="schemeName">The name of the PDF scheme to use for export</param>
+
     private bool IsDefaultScheme(string schemeName)
     {
         return string.Equals(schemeName, "Default", StringComparison.OrdinalIgnoreCase);
     }
 
+    // Returns true if export succeeded and file was created
+    private bool ExportProjectToPDFByScheme(string fileName, string schemeName)
+    {
+        try
+        {
+            string docPath = PathMap.SubstitutePath("$(DOC)");
+            string fullFilePath = Path.Combine(docPath, fileName);
+            string fullFilePathWithExt = fullFilePath + ".pdf";
+
+            if (File.Exists(fullFilePathWithExt))
+            {
+                DialogResult overwriteResult = MessageBox.Show(
+                    string.Format("The PDF file already exists:\n{0}\n\nDo you want to overwrite it?", fullFilePathWithExt),
+                    "File Already Exists",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+
+                if (overwriteResult == DialogResult.No)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    File.Delete(fullFilePathWithExt);
+                    System.Threading.Thread.Sleep(100);
+                    if (File.Exists(fullFilePathWithExt))
+                    {
+                        MessageBox.Show("File deletion failed - file still exists. Export cancelled.", "Error");
+                        return false;
+                    }
+                }
+                catch (Exception deleteEx)
+                {
+                    MessageBox.Show(
+                        string.Format("Could not delete existing file: {0}\n\nPossible causes:\n• The PDF file is currently open in a PDF viewer\n• The file is being previewed in Windows Explorer\n• The file is being used by another application\n\nPlease close the file and try again.", deleteEx.Message),
+                        "Delete Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                    return false;
+                }
+            }
+
+            Progress progress = new Progress("PDF Export");
+            progress.SetAllowCancel(false);
+            progress.BeginPart(100, "Exporting PDF by scheme...");
+            progress.ShowImmediately();
+
+            CommandLineInterpreter cli = new CommandLineInterpreter();
+            ActionCallingContext ctx = new ActionCallingContext();
+            ctx.AddParameter("TYPE", "PDFPROJECTSCHEME");
+            ctx.AddParameter("EXPORTFILE", fullFilePath);
+            string exportScheme = IsDefaultScheme(schemeName) ? "EPLAN_default_value" : schemeName;
+            ctx.AddParameter("EXPORTSCHEME", exportScheme);
+            cli.Execute("export", ctx);
+
+            progress.EndPart(true);
+
+            if (File.Exists(fullFilePathWithExt))
+            {
+                return true;
+            }
+            else
+            {
+                MessageBox.Show(
+                    string.Format("Export command completed but no PDF file was created.\n\nExpected location: {0}", fullFilePathWithExt),
+                    "Export Warning",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning
+                );
+                return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                string.Format("PDF export failed: {0}", ex.Message),
+                "Export Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error
+            );
+            return false;
+        }
+    }
+        /// <summary>
+        /// Shows a single export complete dialog for multiple files
+        /// </summary>
+        /// <param name="filePaths">List of generated PDF file paths</param>
+        /// <param name="docPath">The DOC folder path</param>
+        private void ShowExportCompleteDialogMultiple(System.Collections.Generic.List<string> filePaths, string docPath)
+        {
+            try
+            {
+                using (Form dialog = new Form())
+                {
+                    dialog.Text = "Export Complete";
+                    dialog.Width = 520;
+                    dialog.Height = 260;
+                    dialog.StartPosition = FormStartPosition.CenterScreen;
+                    dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
+                    dialog.MaximizeBox = false;
+                    dialog.MinimizeBox = false;
+
+                    Label messageLabel = new Label();
+                    messageLabel.Text = "PDF export completed successfully!\n\nFiles:";
+                    messageLabel.Location = new System.Drawing.Point(20, 20);
+                    messageLabel.Width = 460;
+                    messageLabel.Height = 30;
+                    dialog.Controls.Add(messageLabel);
+
+                    ListBox listBox = new ListBox();
+                    listBox.Location = new System.Drawing.Point(20, 55);
+                    listBox.Width = 460;
+                    listBox.Height = 100;
+                    foreach (var file in filePaths)
+                        listBox.Items.Add(Path.GetFileName(file));
+                    dialog.Controls.Add(listBox);
+
+                    Label locationLabel = new Label();
+                    locationLabel.Text = "Location: " + docPath;
+                    locationLabel.Location = new System.Drawing.Point(20, 160);
+                    locationLabel.Width = 460;
+                    locationLabel.Height = 20;
+                    dialog.Controls.Add(locationLabel);
+
+                    Button openFolderButton = new Button();
+                    openFolderButton.Text = "Open Folder";
+                    openFolderButton.Location = new System.Drawing.Point(20, 190);
+                    openFolderButton.Width = 100;
+                    openFolderButton.Click += (sender, e) => {
+                        try
+                        {
+                            System.Diagnostics.Process.Start("explorer.exe", docPath);
+                        }
+                        catch (Exception folderEx)
+                        {
+                            MessageBox.Show(
+                                string.Format("Could not open folder: {0}", folderEx.Message),
+                                "Folder Open Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning
+                            );
+                        }
+                    };
+                    dialog.Controls.Add(openFolderButton);
+
+                    Button copyToClipboardButton = new Button();
+                    copyToClipboardButton.Text = "Copy to Clipboard";
+                    copyToClipboardButton.Location = new System.Drawing.Point(140, 190);
+                    copyToClipboardButton.Width = 120;
+                    copyToClipboardButton.Click += (sender, e) => {
+                        try
+                        {
+                            System.Collections.Specialized.StringCollection files = new System.Collections.Specialized.StringCollection();
+                            files.AddRange(filePaths.ToArray());
+                            Clipboard.SetFileDropList(files);
+                            MessageBox.Show("PDF files copied to clipboard!\n\nYou can now paste them into the contract folder.", "Copied to Clipboard", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        catch (Exception clipboardEx)
+                        {
+                            MessageBox.Show(
+                                string.Format("Could not copy files to clipboard: {0}", clipboardEx.Message),
+                                "Clipboard Error",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning
+                            );
+                        }
+                    };
+                    dialog.Controls.Add(copyToClipboardButton);
+
+                    Button closeButton = new Button();
+                    closeButton.Text = "Close";
+                    closeButton.Location = new System.Drawing.Point(380, 190);
+                    closeButton.Width = 100;
+                    closeButton.DialogResult = DialogResult.OK;
+                    dialog.Controls.Add(closeButton);
+
+                    dialog.AcceptButton = closeButton;
+                    dialog.ShowDialog();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    string.Format("Error showing export dialog: {0}", ex.Message),
+                    "Dialog Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+        }
+    #endregion
+
+    #region Main Action Methods
+    [DeclareAction("ExportPDFRev")]
+    public void Function()
+    {
+        try
+        {
+            // Get the project name using EPLAN's PathMap - same as MasterBOM extension
+            string projectName = PathMap.SubstitutePath("$(PROJECTNAME)");
+            
+            if (string.IsNullOrEmpty(projectName))
+            {
+                MessageBox.Show("No project is currently open.", "Error");
+                return;
+            }
+
+            // Get job number for revision extraction
+            CommandLineInterpreter cli = new CommandLineInterpreter();
+            ActionCallingContext jobCtx = new ActionCallingContext();
+            jobCtx.AddParameter("PropertyId", "10013"); // Job number property ID
+            jobCtx.AddParameter("PropertyIndex", "0");
+            
+            cli.Execute("XEsGetProjectPropertyAction", jobCtx);
+            
+            string jobNumber = string.Empty;
+            jobCtx.GetParameter("PropertyValue", ref jobNumber);
+            
+            // Extract revision from job number
+            string revision = ExtractRevision(jobNumber);
+            if (string.IsNullOrEmpty(revision))
+            {
+                // Prompt user to enter revision name
+                string userRevision = PromptForRevision();
+                if (string.IsNullOrEmpty(userRevision))
+                {
+                    // User cancelled or entered empty string
+                    return;
+                }
+                revision = userRevision;
+            }
+
+            // Create PDF filename: ProjectName + Revision
+            string pdfFileName = string.Format("{0} {1}", projectName.Trim(), revision.Trim());
+
+            // Ask user if they want to generate reports before PDF export
+            DialogResult generateReportsResult = MessageBox.Show(
+                "Do you want to generate project reports before exporting the PDF?\n\n" +
+                "• Yes: Generate reports first, then export PDF\n" +
+                "• No: Export PDF only (faster)\n" +
+                "• Cancel: Cancel the operation",
+                "Generate Reports?",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Question);
+            
+            if (generateReportsResult == DialogResult.Cancel)
+            {
+                return; // User cancelled the operation
+            }
+            
+            if (generateReportsResult == DialogResult.Yes)
+            {
+                // Generate project reports before PDF export
+                bool reportsGenerated = GenerateProjectReports();
+                if (!reportsGenerated)
+                {
+                    DialogResult continueResult = MessageBox.Show(
+                        "Project reports generation failed or was cancelled.\n\nDo you want to continue with PDF export anyway?",
+                        "Reports Generation Issue",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning);
+                    
+                    if (continueResult == DialogResult.No)
+                    {
+                        return;
+                    }
+                }
+            }
+
+            // Export PDF
+            ExportProjectToPDF(pdfFileName);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(string.Format("An error occurred: {0}", ex.Message), "Error");
+        }
+    }
+
+    /// <summary>
+    /// Prompts the user to enter a revision name
+    /// </summary>
+    /// <returns>The revision name entered by the user, or empty string if cancelled</returns>
+    private string PromptForRevision()
+    {
+        try
+        {
+            // Create a simple input form
+            using (Form inputForm = new Form())
+            {
+                inputForm.Text = "Enter Revision";
+                inputForm.Width = 400;
+                inputForm.Height = 150;
+                inputForm.StartPosition = FormStartPosition.CenterScreen;
+                inputForm.FormBorderStyle = FormBorderStyle.FixedDialog;
+                inputForm.MaximizeBox = false;
+                inputForm.MinimizeBox = false;
+
+                Label label = new Label();
+                label.Text = "No revision found in job number.\nPlease enter the revision name:";
+                label.Location = new System.Drawing.Point(20, 20);
+                label.Width = 350;
+                label.Height = 40;
+                inputForm.Controls.Add(label);
+
+                TextBox textBox = new TextBox();
+                textBox.Text = "RevA";
+                textBox.Location = new System.Drawing.Point(20, 65);
+                textBox.Width = 250;
+                textBox.SelectAll();
+                inputForm.Controls.Add(textBox);
+
+                Button okButton = new Button();
+                okButton.Text = "OK";
+                okButton.Location = new System.Drawing.Point(280, 63);
+                okButton.Width = 75;
+                okButton.DialogResult = DialogResult.OK;
+                inputForm.Controls.Add(okButton);
+
+                Button cancelButton = new Button();
+                cancelButton.Text = "Cancel";
+                cancelButton.Location = new System.Drawing.Point(280, 90);
+                cancelButton.Width = 75;
+                cancelButton.DialogResult = DialogResult.Cancel;
+                inputForm.Controls.Add(cancelButton);
+
+                inputForm.AcceptButton = okButton;
+                inputForm.CancelButton = cancelButton;
+
+                if (inputForm.ShowDialog() == DialogResult.OK)
+                {
+                    return textBox.Text != null ? textBox.Text.Trim() : string.Empty;
+                }
+                else
+                {
+                    return string.Empty; // User cancelled
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                string.Format("Error getting revision input: {0}", ex.Message),
+                "Input Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error
+            );
+            return string.Empty;
+        }
+    }
+
+    private string ExtractRevision(string jobNumber)
+    {
+        // Check for null or empty input
+        if (string.IsNullOrEmpty(jobNumber))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            // Assuming the revision is always at the end of the job number
+            // Example: "F7000 RevA" -> "RevA"
+            string[] parts = jobNumber.Split(' ');
+            if (parts != null && parts.Length > 1)
+            {
+                string lastPart = parts[parts.Length - 1];
+                return !string.IsNullOrEmpty(lastPart) ? lastPart : string.Empty;
+            }
+            return string.Empty;
+        }
+        catch (Exception)
+        {
+            // If any error occurs during string processing, return empty string
+            return string.Empty;
+        }
+    }
+
     /// <summary>
     /// Generates project reports using EPLAN CLI command
     /// </summary>
+    /// <returns>True if successful, false otherwise</returns>
     private bool GenerateProjectReports()
     {
         try
         {
-            using (var progress = new Progress("Generate Reports"))
-            {
-                progress.SetAllowCancel(false);
-                progress.BeginPart(100, "Generating project reports...");
-                progress.ShowImmediately();
+            // Create progress indicator
+            Progress progress = new Progress("Generate Reports");
+            progress.SetAllowCancel(false);
+            progress.BeginPart(100, "Generating project reports...");
+            progress.ShowImmediately();
 
-                CommandLineInterpreter cli = new CommandLineInterpreter();
-                cli.Execute("reports /TYPE:PROJECT");
-                
-                progress.EndPart(true);
-            }
+            CommandLineInterpreter cli = new CommandLineInterpreter();
+            
+            // Execute the reports command for the currently opened project
+            // This will generate all configured project reports
+            cli.Execute("reports /TYPE:PROJECT");
+            
+            progress.EndPart(true);
+            
             return true;
         }
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"Project reports generation failed: {ex.Message}",
+                string.Format("Project reports generation failed: {0}", ex.Message),
                 "Reports Generation Error",
                 MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+                MessageBoxIcon.Error
+            );
             return false;
         }
     }
 
     /// <summary>
-    /// Shows completion dialog for single PDF export
+    /// Exports the current project to PDF using the specified filename
     /// </summary>
+    /// <param name="fileName">The filename for the PDF (without .pdf extension)</param>
+    private void ExportProjectToPDF(string fileName)
+    {
+        try
+        {
+            // Get the DOC folder path
+            string docPath = PathMap.SubstitutePath("$(DOC)");
+            
+            // Create full file path
+            string fullFilePath = Path.Combine(docPath, fileName);
+            string fullFilePathWithExt = fullFilePath + ".pdf";
+            
+            // Check if file already exists
+            if (File.Exists(fullFilePathWithExt))
+            {
+                DialogResult overwriteResult = MessageBox.Show(
+                    string.Format("The PDF file already exists:\n{0}\n\nDo you want to overwrite it?", fullFilePathWithExt),
+                    "File Already Exists",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+                
+                if (overwriteResult == DialogResult.No)
+                {
+                    return; // Exit without exporting
+                }
+                
+                // Delete the existing file so EPLAN can create a new one
+                try
+                {
+                    File.Delete(fullFilePathWithExt);
+                    
+                    // Wait a moment to ensure file system updates
+                    System.Threading.Thread.Sleep(100);
+                    
+                    // Verify file was actually deleted
+                    if (File.Exists(fullFilePathWithExt))
+                    {
+                        MessageBox.Show("File deletion failed - file still exists. Export cancelled.", "Error");
+                        return;
+                    }
+                }
+                catch (Exception deleteEx)
+                {
+                    MessageBox.Show(
+                        string.Format("Could not delete existing file: {0}\n\nPossible causes:\n• The PDF file is currently open in a PDF viewer\n• The file is being previewed in Windows Explorer\n• The file is being used by another application\n\nPlease close the file and try again.", deleteEx.Message),
+                        "Delete Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                    return;
+                }
+            }
+            
+            // Create progress indicator
+            Progress progress = new Progress("PDF Export");
+            progress.SetAllowCancel(false);
+            progress.BeginPart(100, "Exporting PDF...");
+            progress.ShowImmediately();
+
+            CommandLineInterpreter cli = new CommandLineInterpreter();
+            ActionCallingContext ctx = new ActionCallingContext();
+
+            // Set the correct parameters for PDF export
+            ctx.AddParameter("TYPE", "PDFPROJECTSCHEME");
+            ctx.AddParameter("EXPORTFILE", fullFilePath);
+            ctx.AddParameter("EXPORTSCHEME", "EPLAN_default_value");
+            
+            // Execute the export action
+            cli.Execute("export", ctx);
+            
+            progress.EndPart(true);
+            
+            // Verify the export actually created the file
+            if (File.Exists(fullFilePathWithExt))
+            {
+                ShowExportCompleteDialog(fileName, docPath, fullFilePathWithExt);
+            }
+            else
+            {
+                MessageBox.Show(
+                    string.Format("Export command completed but no PDF file was created.\n\nExpected location: {0}", fullFilePathWithExt),
+                    "Export Warning",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                string.Format("PDF export failed: {0}", ex.Message),
+                "Export Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error
+            );
+        }
+    }
+
+    /// <summary>
+    /// Shows the export complete dialog with options to open folder, copy to clipboard, or close
+    /// </summary>
+    /// <param name="fileName">The PDF filename without extension</param>
+    /// <param name="docPath">The DOC folder path</param>
+    /// <param name="fullFilePathWithExt">The complete file path including .pdf extension</param>
     private void ShowExportCompleteDialog(string fileName, string docPath, string fullFilePathWithExt)
     {
         try
@@ -731,67 +910,70 @@ public class ExportPDFByScheme_Extension
                 dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
                 dialog.MaximizeBox = false;
                 dialog.MinimizeBox = false;
-                dialog.TopMost = true;
 
-                Label messageLabel = new Label
-                {
-                    Text = $"PDF export completed successfully!\n\nFile: {fileName}.pdf\nLocation: {docPath}",
-                    Location = new Point(20, 20),
-                    Width = 420,
-                    Height = 80
-                };
+                Label messageLabel = new Label();
+                messageLabel.Text = string.Format("PDF export completed successfully!\n\nFile: {0}.pdf\nLocation: {1}", fileName, docPath);
+                messageLabel.Location = new System.Drawing.Point(20, 20);
+                messageLabel.Width = 420;
+                messageLabel.Height = 80;
                 dialog.Controls.Add(messageLabel);
 
-                Button openFolderButton = new Button
-                {
-                    Text = "Open Folder",
-                    Location = new Point(20, 120),
-                    Width = 100
-                };
-                openFolderButton.Click += (sender, e) =>
-                {
+                Button openFolderButton = new Button();
+                openFolderButton.Text = "Open Folder";
+                openFolderButton.Location = new System.Drawing.Point(20, 120);
+                openFolderButton.Width = 100;
+                openFolderButton.Click += (sender, e) => {
                     try
                     {
                         System.Diagnostics.Process.Start("explorer.exe", docPath);
                     }
-                    catch (Exception ex)
+                    catch (Exception folderEx)
                     {
-                        MessageBox.Show($"Could not open folder: {ex.Message}", "Folder Open Error", 
-                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(
+                            string.Format("Could not open folder: {0}", folderEx.Message),
+                            "Folder Open Error",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning
+                        );
                     }
                 };
                 dialog.Controls.Add(openFolderButton);
 
-                Button copyToClipboardButton = new Button
-                {
-                    Text = "Copy to Clipboard",
-                    Location = new Point(140, 120),
-                    Width = 120
-                };
-                copyToClipboardButton.Click += (sender, e) =>
-                {
+                Button copyToClipboardButton = new Button();
+                copyToClipboardButton.Text = "Copy to Clipboard";
+                copyToClipboardButton.Location = new System.Drawing.Point(140, 120);
+                copyToClipboardButton.Width = 120;
+                copyToClipboardButton.Click += (sender, e) => {
                     try
                     {
-                        StringCollection files = new StringCollection { fullFilePathWithExt };
+                        System.Collections.Specialized.StringCollection files = new System.Collections.Specialized.StringCollection();
+                        files.Add(fullFilePathWithExt);
                         Clipboard.SetFileDropList(files);
-                        MessageBox.Show("PDF file copied to clipboard!\n\nYou can now paste it into the contract folder.",
-                            "Copied to Clipboard", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        
+                        MessageBox.Show(
+                            string.Format("PDF file copied to clipboard!\n\nYou can now paste it into the contract folder."),
+                            "Copied to Clipboard",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information
+                        );
                     }
-                    catch (Exception ex)
+                    catch (Exception clipboardEx)
                     {
-                        MessageBox.Show($"Could not copy file to clipboard: {ex.Message}", "Clipboard Error",
-                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(
+                            string.Format("Could not copy file to clipboard: {0}", clipboardEx.Message),
+                            "Clipboard Error",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning
+                        );
                     }
                 };
                 dialog.Controls.Add(copyToClipboardButton);
 
-                Button closeButton = new Button
-                {
-                    Text = "Close",
-                    Location = new Point(280, 120),
-                    Width = 75,
-                    DialogResult = DialogResult.OK
-                };
+                Button closeButton = new Button();
+                closeButton.Text = "Close";
+                closeButton.Location = new System.Drawing.Point(280, 120);
+                closeButton.Width = 75;
+                closeButton.DialogResult = DialogResult.OK;
                 dialog.Controls.Add(closeButton);
 
                 dialog.AcceptButton = closeButton;
@@ -800,120 +982,13 @@ public class ExportPDFByScheme_Extension
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Error showing export dialog: {ex.Message}", "Dialog Error",
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(
+                string.Format("Error showing export dialog: {0}", ex.Message),
+                "Dialog Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error
+            );
         }
     }
-
-    /// <summary>
-    /// Shows completion dialog for multiple PDF exports
-    /// </summary>
-    private void ShowExportCompleteDialogMultiple(List<string> filePaths, string docPath)
-    {
-        try
-        {
-            using (Form dialog = new Form())
-            {
-                dialog.Text = "Export Complete";
-                dialog.Width = 520;
-                dialog.Height = 260;
-                dialog.StartPosition = FormStartPosition.CenterScreen;
-                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
-                dialog.MaximizeBox = false;
-                dialog.MinimizeBox = false;
-                dialog.TopMost = true;
-
-                Label messageLabel = new Label
-                {
-                    Text = "PDF export completed successfully!\n\nFiles:",
-                    Location = new Point(20, 20),
-                    Width = 460,
-                    Height = 30
-                };
-                dialog.Controls.Add(messageLabel);
-
-                ListBox listBox = new ListBox
-                {
-                    Location = new Point(20, 55),
-                    Width = 460,
-                    Height = 100
-                };
-                foreach (var file in filePaths)
-                    listBox.Items.Add(Path.GetFileName(file));
-                dialog.Controls.Add(listBox);
-
-                Label locationLabel = new Label
-                {
-                    Text = $"Location: {docPath}",
-                    Location = new Point(20, 160),
-                    Width = 460,
-                    Height = 20
-                };
-                dialog.Controls.Add(locationLabel);
-
-                Button openFolderButton = new Button
-                {
-                    Text = "Open Folder",
-                    Location = new Point(20, 190),
-                    Width = 100
-                };
-                openFolderButton.Click += (sender, e) =>
-                {
-                    try
-                    {
-                        System.Diagnostics.Process.Start("explorer.exe", docPath);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"Could not open folder: {ex.Message}", "Folder Open Error",
-                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    }
-                };
-                dialog.Controls.Add(openFolderButton);
-
-                Button copyToClipboardButton = new Button
-                {
-                    Text = "Copy to Clipboard",
-                    Location = new Point(140, 190),
-                    Width = 120
-                };
-                copyToClipboardButton.Click += (sender, e) =>
-                {
-                    try
-                    {
-                        StringCollection files = new StringCollection();
-                        files.AddRange(filePaths.ToArray());
-                        Clipboard.SetFileDropList(files);
-                        MessageBox.Show("PDF files copied to clipboard!\n\nYou can now paste them into the contract folder.",
-                            "Copied to Clipboard", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"Could not copy files to clipboard: {ex.Message}", "Clipboard Error",
-                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    }
-                };
-                dialog.Controls.Add(copyToClipboardButton);
-
-                Button closeButton = new Button
-                {
-                    Text = "Close",
-                    Location = new Point(380, 190),
-                    Width = 100,
-                    DialogResult = DialogResult.OK
-                };
-                dialog.Controls.Add(closeButton);
-
-                dialog.AcceptButton = closeButton;
-                dialog.ShowDialog();
-            }
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Error showing export dialog: {ex.Message}", "Dialog Error",
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
-    }
-
     #endregion
 }

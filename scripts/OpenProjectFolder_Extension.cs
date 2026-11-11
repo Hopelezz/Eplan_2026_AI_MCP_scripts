@@ -20,15 +20,11 @@ using Eplan.EplApi.Scripting;
 /// <summary>
 /// Extension to add context menu options for opening project directories
 /// </summary>
-public class OpenProjectFolder_Extension
+public class ProjectFolderExtensions
 {
     #region Constants
     private const string CONTEXT_MENU_DIALOG = "PmPageObjectTreeDialog";
     private const string CONTEXT_MENU_NAME = "1007";
-    private const string ACTION_OPEN_DOC = "OpenDOCFolder";
-    private const string ACTION_OPEN_IMG = "OpenIMGFolder";
-    private const string DOC_PATH_VAR = "$(DOC)";
-    private const string IMG_PATH_VAR = "$(IMG)";
     #endregion
 
     #region Registration
@@ -70,28 +66,22 @@ public class OpenProjectFolder_Extension
         };
 
         // Add menu items for both DOC and IMG directories
-        contextMenu.AddMenuItem(menuLocation, "Open DOC Directory", ACTION_OPEN_DOC, false, false);
-        contextMenu.AddMenuItem(menuLocation, "Open IMG Directory", ACTION_OPEN_IMG, false, false);
+        contextMenu.AddMenuItem(menuLocation, "Open DOC Directory", "OpenDOCFolder", false, false);
+        contextMenu.AddMenuItem(menuLocation, "Open IMG Directory", "OpenIMGFolder", false, false);
     }
     #endregion
 
     #region Action Methods
-    [DeclareAction(ACTION_OPEN_DOC)]
+    [DeclareAction("OpenDOCFolder")]
     public void OpenDOCFolder()
     {
-        OpenProjectDirectory(DOC_PATH_VAR, "DOC", true);
+        OpenProjectDirectory("$(DOC)", "DOC", true);
     }
 
-    [DeclareAction(ACTION_OPEN_IMG)]
+    [DeclareAction("OpenIMGFolder")]
     public void OpenIMGFolder()
     {
-        OpenProjectDirectory(IMG_PATH_VAR, "IMG", false);
-    }
-
-    [Start]
-    public void Function()
-    {
-        OpenDOCFolder();
+        OpenProjectDirectory("$(IMG)", "IMG", false);
     }
     #endregion
 
@@ -106,19 +96,8 @@ public class OpenProjectFolder_Extension
     {
         try
         {
-            // Guard: no project is open if path variable is unresolved
-            if (string.IsNullOrEmpty(PathMap.SubstitutePath("$(PROJECTNAME)")))
-            {
-                MessageBox.Show(
-                    "No project is currently open.",
-                    "Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-                return;
-            }
-
             string directoryPath = PathMap.SubstitutePath(pathVariable);
-
+            
             if (Directory.Exists(directoryPath))
             {
                 Process.Start("explorer.exe", directoryPath);

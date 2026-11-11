@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Windows.Forms;
 using Eplan.EplApi.ApplicationFramework;
 using Eplan.EplApi.Base;
@@ -28,46 +26,14 @@ public class InsertMacroContextMenu
     private const string CONTEXT_MENU_DIALOG = "PmPageObjectTreeDialog";
     private const string CONTEXT_MENU_NAME = "1007";
 
-    private const string ACTION_INSERT_PAGE_MACRO_1 = "InsertPageMacro1";
-    private const string ACTION_INSERT_PAGE_MACRO_2 = "InsertPageMacro2";
-    private const string ACTION_INSERT_PAGE_MACRO_3 = "InsertPageMacro3";
+    private const string MacroPath1 = "Y:\\EPLAN\\Macros\\STD\\N\\Modules\\B_X67DM1321_DIGITAL_MIXED.emp";
+    private const string MacroName1 = "X67DM1321";
 
-    private const string INSERT_ACTION = "XMInsertPageMacro";
-    private const string VARIANT = "0";
-    private const string REPRESENTATION_TYPE = "1";
-    private const string ASK_FOR_NUMERATION = "false";
-    private const string NUMBER_MODUS = "1";
-    private const string RENUMBER_PREFIXES = "false";
+    private const string MacroPath2 = "Y:\\EPLAN\\Macros\\STD\\N\\Modules\\A_X67PS1300_POWER_SUPPLY.emp";
+    private const string MacroName2 = "X67PS1300";
 
-    private static readonly List<MacroDefinition> MACROS = new List<MacroDefinition>
-    {
-        new MacroDefinition(
-            ACTION_INSERT_PAGE_MACRO_1,
-            "X67DM1321",
-            "Y:\\EPLAN\\Macros\\STD\\N\\Modules\\B_X67DM1321_DIGITAL_MIXED.emp"),
-        new MacroDefinition(
-            ACTION_INSERT_PAGE_MACRO_2,
-            "X67PS1300",
-            "Y:\\EPLAN\\Macros\\STD\\N\\Modules\\A_X67PS1300_POWER_SUPPLY.emp"),
-        new MacroDefinition(
-            ACTION_INSERT_PAGE_MACRO_3,
-            "X67UM1352",
-            "Y:\\EPLAN\\Macros\\STD\\N\\Modules\\C_X67UM1352_ANALOG_INPUT.emp")
-    };
-
-    private class MacroDefinition
-    {
-        public string ActionName { get; private set; }
-        public string MacroName { get; private set; }
-        public string MacroPath { get; private set; }
-
-        public MacroDefinition(string actionName, string macroName, string macroPath)
-        {
-            ActionName = actionName;
-            MacroName = macroName;
-            MacroPath = macroPath;
-        }
-    }
+    private const string MacroPath3 = "Y:\\EPLAN\\Macros\\STD\\N\\Modules\\C_X67UM1352_ANALOG_INPUT.emp";
+    private const string MacroName3 = "X67UM1352";
 
     [DeclareMenu]
     public void SetupContextMenu()
@@ -79,93 +45,50 @@ public class InsertMacroContextMenu
             ContextMenuName = CONTEXT_MENU_NAME
         };
 
-        foreach (var macro in MACROS)
-        {
-            contextMenu.AddMenuItem(menuLocation, "Insert " + macro.MacroName, macro.ActionName, false, false);
-        }
+        // Add menu items for each macro
+        contextMenu.AddMenuItem(menuLocation, "Insert " + MacroName1, "InsertPageMacro1", false, false);
+        contextMenu.AddMenuItem(menuLocation, "Insert " + MacroName2, "InsertPageMacro2", false, false);
+        contextMenu.AddMenuItem(menuLocation, "Insert " + MacroName3, "InsertPageMacro3", false, false);
     }
 
-    [DeclareAction(ACTION_INSERT_PAGE_MACRO_1)]
+    [DeclareAction("InsertPageMacro1")]
     public void InsertPageMacro1(ActionCallingContext context)
     {
-        InsertMacroByAction(ACTION_INSERT_PAGE_MACRO_1);
+        InsertMacro(MacroPath1, MacroName1);
     }
 
-    [DeclareAction(ACTION_INSERT_PAGE_MACRO_2)]
+    [DeclareAction("InsertPageMacro2")]
     public void InsertPageMacro2(ActionCallingContext context)
     {
-        InsertMacroByAction(ACTION_INSERT_PAGE_MACRO_2);
+        InsertMacro(MacroPath2, MacroName2);
     }
 
-    [DeclareAction(ACTION_INSERT_PAGE_MACRO_3)]
+    [DeclareAction("InsertPageMacro3")]
     public void InsertPageMacro3(ActionCallingContext context)
     {
-        InsertMacroByAction(ACTION_INSERT_PAGE_MACRO_3);
+        InsertMacro(MacroPath3, MacroName3);
     }
 
-    private void InsertMacroByAction(string actionName)
-    {
-        MacroDefinition targetMacro = null;
-        foreach (var macro in MACROS)
-        {
-            if (string.Equals(macro.ActionName, actionName, StringComparison.Ordinal))
-            {
-                targetMacro = macro;
-                break;
-            }
-        }
-
-        if (targetMacro == null)
-        {
-            MessageBox.Show("Macro definition not found for action: " + actionName, "Macro Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return;
-        }
-
-        InsertMacro(targetMacro);
-    }
-
-    private void InsertMacro(MacroDefinition macro)
+    private void InsertMacro(string macroPath, string macroName)
     {
         try
         {
-            if (!File.Exists(macro.MacroPath))
-            {
-                MessageBox.Show(
-                    "Macro file not found:\n" + macro.MacroPath,
-                    "File Not Found",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                return;
-            }
+            ActionCallingContext oAcc = new ActionCallingContext();
+            CommandLineInterpreter oCLI = new CommandLineInterpreter();
 
-            ActionCallingContext insertContext = new ActionCallingContext();
-            CommandLineInterpreter cli = new CommandLineInterpreter();
+            oAcc.AddParameter("filename", macroPath);
+            oAcc.AddParameter("pagename", macroName);
+            oAcc.AddParameter("variant", "0"); // Variant A
+            oAcc.AddParameter("RepresentationType", "1"); // MultiLine
+            oAcc.AddParameter("AskForNumeration", "false");
+            oAcc.AddParameter("NumberModus", "1");
+            oAcc.AddParameter("RenumberPrefixes", "false");
 
-            insertContext.AddParameter("filename", macro.MacroPath);
-            insertContext.AddParameter("pagename", macro.MacroName);
-            insertContext.AddParameter("variant", VARIANT); // Variant A
-            insertContext.AddParameter("RepresentationType", REPRESENTATION_TYPE); // MultiLine
-            insertContext.AddParameter("AskForNumeration", ASK_FOR_NUMERATION);
-            insertContext.AddParameter("NumberModus", NUMBER_MODUS);
-            insertContext.AddParameter("RenumberPrefixes", RENUMBER_PREFIXES);
-
-            bool success = cli.Execute(INSERT_ACTION, insertContext);
-            if (!success)
-            {
-                MessageBox.Show(
-                    "EPLAN could not insert the macro: " + macro.MacroName,
-                    "Insert Failed",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-            }
+            oCLI.Execute("XMInsertPageMacro", oAcc);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                "Error inserting macro " + macro.MacroName + ": " + ex.Message,
-                "Insert Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            MessageBox.Show("Error inserting macro: " + ex.Message);
         }
     }
 }

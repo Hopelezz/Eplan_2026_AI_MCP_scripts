@@ -1,10 +1,14 @@
+using System;
 using System.IO;
 using System.Linq;
-using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Windows.Forms;
+using Eplan.EplApi.ApplicationFramework;
+using Eplan.EplApi.Base;
 using Eplan.EplApi.Gui;
+using Eplan.EplApi.Scripting;
 
 // Created by Mark Spratt
 // ExportLabelSelection Extension - Exports Label (Parts List) for selected area and adds to BOM
@@ -32,8 +36,6 @@ public class ExportLabelSelection_Extension
     private const string BOM_FILE_PATTERN = " BOM.xlsm";
     private const string CONTEXT_MENU_DIALOG = "PmPageObjectTreeDialog";
     private const string CONTEXT_MENU_NAME = "1007";
-    private const string ERROR_LOG_FILE_NAME = "ExportLabelSelection_Error.log";
-    private static readonly object LOG_LOCK = new object();
     #endregion
 
     #region Registration
@@ -96,101 +98,258 @@ public class ExportLabelSelection_Extension
     }
     public bool AutoTreat()
     {
-        // ── Pre-flight checks (before showing progress) ──────────────────────
-        string projectPath = PathMap.SubstitutePath("$(PROJECTPATH)");
-        string projectName = PathMap.SubstitutePath("$(PROJECTNAME)");
-
-        if (string.IsNullOrEmpty(projectPath) || string.IsNullOrEmpty(projectName))
+        Progress progress = new Progress("ExportLabelSelection_Extension");
+        progress.SetAllowCancel(false);
+        progress.ShowImmediately();
+        
+        try
         {
-            MessageBox.Show("No project is currently open.", "Error",
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return false;
-        }
-
-        string selectionDescription = GetDescriptionFromUser();
-        if (string.IsNullOrEmpty(selectionDescription))
-            return false; // User cancelled
-
-        string docFolderPath = Path.Combine(projectPath, "DOC");
-        string bomFilePath = Path.Combine(docFolderPath, projectName + BOM_FILE_PATTERN);
-
-        if (!File.Exists(bomFilePath))
-        {
-            MessageBox.Show(
-                "No BOM file found in the DOC folder:\n" + bomFilePath + "\n\n" +
-                "Please run the 'Copy Master BOM' button in Tools > Scripts first, then rerun this script.",
-                "BOM Not Found",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
-            return false;
-        }
-
-        // ── Main work with a single, clean progress dialog ───────────────────
-        using (var progress = new Progress("ExportLabelSelection_Extension"))
-        {
-            progress.SetAllowCancel(false);
-            progress.ShowImmediately();
-
-            try
+            // Step 1: Get project information
+            progress.BeginPart(10, "Getting project information...");
+            string projectPath = PathMap.SubstitutePath("$(PROJECTPATH)");
+            string projectName = PathMap.SubstitutePath("$(PROJECTNAME)");
+            
+            if (string.IsNullOrEmpty(projectPath) || string.IsNullOrEmpty(projectName))
             {
-                progress.BeginPart(10, "Creating DOC folder...");
-                if (!Directory.Exists(docFolderPath))
-                    Directory.CreateDirectory(docFolderPath);
-                progress.EndPart();
-
-                progress.BeginPart(60, "Exporting Label (Parts List)...");
-                string tempExportFile = @"C:\TEMP\Jensen BOM.xlsx";
-                string tempDir = Path.GetDirectoryName(tempExportFile);
-                if (!Directory.Exists(tempDir))
-                    Directory.CreateDirectory(tempDir);
-                if (!ExportLabelForSelection(tempExportFile))
-                    return false;
-                progress.EndPart();
-
-                progress.BeginPart(30, "Adding to BOM file...");
-                if (!AddLabelToBOM(bomFilePath, tempExportFile, selectionDescription))
-                {
-                    MessageBox.Show("Failed to add the exported Label to the BOM file.",
-                        "BOM Processing Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return false;
-                }
-                progress.EndPart();
-            }
-            catch (Exception ex)
-            {
-                WriteErrorLog("AutoTreat", "Unhandled exception in export/merge workflow.", ex);
-                MessageBox.Show("Error in ExportLabelSelection: " + ex.Message,
-                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                progress.EndPart(true);
+                MessageBox.Show("No project is currently open.", "Error", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
-        }
+            progress.EndPart();
 
-        // ── Post-completion action dialog ─────────────────────────────────────
-        DialogResult nextAction = MessageBox.Show(
-            "Label (Parts List) for '" + selectionDescription + "' has been successfully added to:\n" + bomFilePath +
-            "\n\nYes = Open BOM file\nNo = Run script again for new selection\nCancel = Exit",
-            "Success - Choose Next Action",
-            MessageBoxButtons.YesNoCancel,
-            MessageBoxIcon.Information);
-
-        if (nextAction == DialogResult.Yes)
-        {
-            try { System.Diagnostics.Process.Start(bomFilePath); }
-            catch (Exception ex)
+            // Step 2: Get description from user
+            progress.BeginPart(15, "Getting export description...");
+            string selectionDescription = GetDescriptionFromUser();
+            if (string.IsNullOrEmpty(selectionDescription))
             {
-                MessageBox.Show("Could not open BOM file: " + ex.Message, "Error",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                progress.EndPart(true);
+                return false; // User cancelled
             }
-        }
-        else if (nextAction == DialogResult.No)
-        {
-            MessageBox.Show("Please select your next area/section in EPLAN and run the script again.",
-                "Ready for Next Selection", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
+            progress.EndPart();
 
-        return true;
+            // Step 3: Create DOC folder
+            progress.BeginPart(5, "Ensuring DOC folder exists...");
+            string docFolderPath = Path.Combine(projectPath, "DOC");
+            if (!Directory.Exists(docFolderPath))
+            {
+                Directory.CreateDirectory(docFolderPath);
+            }
+            progress.EndPart();
+
+            // Step 4: Determine BOM file path
+            progress.BeginPart(10, "Locating BOM file...");
+            string bomFilePath = Path.Combine(docFolderPath, projectName + BOM_FILE_PATTERN);
+            bool bomExists = File.Exists(bomFilePath);
+            progress.EndPart();
+
+            // Step 5: Export Label to temporary file
+            progress.BeginPart(30, "Exporting Label (Parts List)...");
+            string tempExportFile = @"C:\TEMP\Jensen BOM.xlsx";
+            
+            // Ensure temp directory exists
+            string tempDir = Path.GetDirectoryName(tempExportFile);
+            if (!Directory.Exists(tempDir))
+            {
+                Directory.CreateDirectory(tempDir);
+            }
+            
+            bool exportResult = ExportLabelForSelection(tempExportFile);
+            if (!exportResult)
+            {
+                progress.EndPart(true);
+                MessageBox.Show("Failed to export Label (Parts List) for the selected area.", "Export Failed", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+            progress.EndPart();
+
+            // Step 6: Process BOM file
+            progress.BeginPart(30, "Checking BOM file...");
+            
+            if (!bomExists)
+            {
+                progress.EndPart(true);
+                
+                DialogResult result = MessageBox.Show(
+                    "No BOM file found in the DOC folder.\n\n" +
+                    "You need to create the Master BOM first using the 'Copy Master BOM' button.\n\n" +
+                    "Would you like to run the Copy Master BOM script now?\n\n" +
+                    "Note: After creating the Master BOM, you will need to rerun this Export Selection script.",
+                    "BOM Not Found",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+                
+                if (result == DialogResult.Yes)
+                {
+                    // Since we can't directly instantiate the other extension, 
+                    // just inform the user to run it manually
+                    MessageBox.Show(
+                        "Please run the 'Copy Master BOM' script manually:\n\n" +
+                        "1. Go to Tools > Scripts in the EPLAN ribbon\n" +
+                        "2. Click 'Copy Master BOM' button\n" +
+                        "3. After it completes, rerun this 'Add Selection to BOM' script\n\n" +
+                        "This will create the Master BOM file that this script needs.",
+                        "Manual Action Required",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                }
+                else
+                {
+                    MessageBox.Show(
+                        "Please run the 'Copy Master BOM' button first from Tools > Scripts, " +
+                        "then rerun this Export Selection script.",
+                        "Manual Action Required",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                }
+                
+                return false;
+            }
+            
+            progress.EndPart();
+            progress.BeginPart(30, "Adding to BOM file...");
+            
+            // Add new sheet to existing BOM
+            bool bomProcessResult = AddLabelToBOM(bomFilePath, tempExportFile, selectionDescription);
+            
+            if (!bomProcessResult)
+            {
+                progress.EndPart(true);
+                MessageBox.Show("Failed to process BOM file. The Label export was successful but could not be added to the BOM.", 
+                    "BOM Processing Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            progress.EndPart();
+
+            // Step 7: Success - Ask user what to do next
+            string successMessage = bomExists ? 
+                "Label (Parts List) for '" + selectionDescription + "' has been successfully added to the existing BOM:\n" + bomFilePath :
+                "New BOM created with Label (Parts List) for '" + selectionDescription + "':\n" + bomFilePath;
+            
+            DialogResult nextAction = MessageBox.Show(
+                successMessage + "\n\nWhat would you like to do next?\n\nYes = Open BOM file\nNo = Run script again for new selection\nCancel = Exit",
+                "Success - Choose Next Action",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Information);
+            
+            if (nextAction == DialogResult.Yes)
+            {
+                // Open BOM file
+                try
+                {
+                    System.Diagnostics.Process.Start(bomFilePath);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Could not open BOM file: " + ex.Message, "Error", 
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+            else if (nextAction == DialogResult.No)
+            {
+                // User wants to run script again - show instruction and exit
+                MessageBox.Show("Please select your next area/section in EPLAN and run the script again.", 
+                    "Ready for Next Selection", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            // If Cancel, just exit normally
+            
+            return true;
+        }
+        catch (Exception ex)
+        {
+            progress.EndPart(true);
+            MessageBox.Show("Error in MasterBOM Helper: " + ex.Message, 
+                "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+        finally
+        {
+            progress.EndPart(true);
+        }
     }
 
+    /// <summary>
+    /// Processes a single selection export and adds it to the BOM
+    /// </summary>
+    /// <param name="bomFilePath">Path to the BOM file</param>
+    /// <returns>True if successful</returns>
+    private bool ProcessSingleSelection(string bomFilePath)
+    {
+        Progress progress = new Progress("MasterBOM_Helper");
+        progress.SetAllowCancel(false);
+        progress.ShowImmediately();
+        
+        try
+        {
+            // Step 1: Get description from user
+            progress.BeginPart(20, "Getting export description...");
+            string selectionDescription = GetDescriptionFromUser();
+            if (string.IsNullOrEmpty(selectionDescription))
+            {
+                progress.EndPart(true);
+                return false; // User cancelled
+            }
+            progress.EndPart();
+
+            // Step 2: Ensure temp directory exists and export
+            progress.BeginPart(40, "Exporting Label (Parts List)...");
+            string tempExportFile = @"C:\TEMP\Jensen BOM.xlsx";
+            string tempDir = Path.GetDirectoryName(tempExportFile);
+            if (!Directory.Exists(tempDir))
+            {
+                Directory.CreateDirectory(tempDir);
+            }
+            
+            bool exportResult = ExportLabelForSelection(tempExportFile);
+            if (!exportResult)
+            {
+                progress.EndPart(true);
+                MessageBox.Show("Failed to export Label (Parts List) for the selected area.", "Export Failed", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+            progress.EndPart();
+
+            // Step 3: Move sheet from temp file to BOM
+            progress.BeginPart(40, "Adding to BOM file...");
+            bool bomExists = File.Exists(bomFilePath);
+            bool bomProcessResult = false;
+            
+            if (bomExists)
+            {
+                // Add new sheet to existing BOM
+                bomProcessResult = AddLabelToBOM(bomFilePath, tempExportFile, selectionDescription);
+            }
+            else
+            {
+                // Create new BOM from export
+                bomProcessResult = CreateBOMFromExport(tempExportFile, bomFilePath, selectionDescription);
+            }
+            
+            if (!bomProcessResult)
+            {
+                progress.EndPart(true);
+                MessageBox.Show("Failed to process BOM file. The Label export was successful but could not be added to the BOM.", 
+                    "BOM Processing Failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+            progress.EndPart();
+            
+            return true;
+        }
+        catch (Exception ex)
+        {
+            progress.EndPart(true);
+            MessageBox.Show("Error processing selection: " + ex.Message, 
+                "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+        finally
+        {
+            progress.EndPart(true);
+        }
+    }
     #endregion
 
     #region Helper Methods
@@ -372,83 +531,150 @@ public class ExportLabelSelection_Extension
     /// <returns>True if successful</returns>
     private bool AddLabelToBOM(string bomFilePath, string tempExportFile, string selectionDescription)
     {
+        object excelApp = null;
+        object bomWorkbook = null;
+        object exportWorkbook = null;
+        
         try
         {
-            string externalError;
-            bool success = AddLabelToBOMExternal(bomFilePath, tempExportFile, selectionDescription, out externalError);
-            if (success) return true;
+            // Create Excel application
+            Type excelType = Type.GetTypeFromProgID("Excel.Application");
+            if (excelType == null)
+            {
+                MessageBox.Show("Excel is not installed on this system.", "Excel Required", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
 
-            WriteErrorLog("AddLabelToBOM", externalError, null);
-            MessageBox.Show("Error adding label to BOM: " + externalError + "\n\nError log:\n" + GetErrorLogPath(), "BOM Error",
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return false;
+            excelApp = Activator.CreateInstance(excelType);
+            excelType.InvokeMember("Visible", BindingFlags.SetProperty, null, excelApp, new object[] { false });
+            
+            // Open both workbooks
+            object workbooks = excelType.InvokeMember("Workbooks", BindingFlags.GetProperty, null, excelApp, null);
+            bomWorkbook = workbooks.GetType().InvokeMember("Open", BindingFlags.InvokeMethod, null, workbooks, new object[] { bomFilePath });
+            exportWorkbook = workbooks.GetType().InvokeMember("Open", BindingFlags.InvokeMethod, null, workbooks, new object[] { tempExportFile });
+            
+            // Get worksheets
+            object bomWorksheets = bomWorkbook.GetType().InvokeMember("Worksheets", BindingFlags.GetProperty, null, bomWorkbook, null);
+            object exportWorksheets = exportWorkbook.GetType().InvokeMember("Worksheets", BindingFlags.GetProperty, null, exportWorkbook, null);
+            
+            // Get the first (and likely only) sheet from the export file
+            object exportDataSheet = exportWorksheets.GetType().InvokeMember("Item", BindingFlags.GetProperty, null, exportWorksheets, new object[] { 1 });
+            
+            // Get the last sheet in the BOM workbook to position the new sheet after it
+            int sheetCount = (int)bomWorksheets.GetType().InvokeMember("Count", BindingFlags.GetProperty, null, bomWorksheets, null);
+            object lastSheet = bomWorksheets.GetType().InvokeMember("Item", BindingFlags.GetProperty, null, bomWorksheets, new object[] { sheetCount });
+            
+            // Copy the export sheet to the BOM workbook (after the last sheet)
+            exportDataSheet.GetType().InvokeMember("Copy", BindingFlags.InvokeMethod, null, exportDataSheet, new object[] { Type.Missing, lastSheet });
+            
+            // Get the newly created sheet (it will be the active sheet)
+            object newSheet = bomWorkbook.GetType().InvokeMember("ActiveSheet", BindingFlags.GetProperty, null, bomWorkbook, null);
+            
+            // Rename the new sheet
+            string newSheetName = GetUniqueSheetName(bomWorksheets, selectionDescription);
+            newSheet.GetType().InvokeMember("Name", BindingFlags.SetProperty, null, newSheet, new object[] { newSheetName });
+            
+            // Close export workbook without saving
+            exportWorkbook.GetType().InvokeMember("Close", BindingFlags.InvokeMethod, null, exportWorkbook, new object[] { false });
+            
+            // Save BOM workbook
+            bomWorkbook.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, bomWorkbook, null);
+            bomWorkbook.GetType().InvokeMember("Close", BindingFlags.InvokeMethod, null, bomWorkbook, new object[] { false });
+            
+            // Quit Excel
+            excelType.InvokeMember("Quit", BindingFlags.InvokeMethod, null, excelApp, null);
+            
+            return true;
         }
         catch (Exception ex)
         {
-            WriteErrorLog("AddLabelToBOM", "Unhandled exception while adding label to BOM.", ex);
-            MessageBox.Show("Error adding label to BOM: " + ex.Message, "BOM Error",
+            MessageBox.Show("Error adding label to BOM: " + ex.Message, "BOM Error", 
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+        finally
+        {
+            // Clean up COM objects
+            if (exportWorkbook != null)
+            {
+                try { Marshal.ReleaseComObject(exportWorkbook); } catch { }
+            }
+            if (bomWorkbook != null)
+            {
+                try { Marshal.ReleaseComObject(bomWorkbook); } catch { }
+            }
+            if (excelApp != null)
+            {
+                try { Marshal.ReleaseComObject(excelApp); } catch { }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Creates a new BOM file from the export data
+    /// </summary>
+    /// <param name="tempExportFile">Path to temporary export file</param>
+    /// <param name="bomFilePath">Path for new BOM file</param>
+    /// <param name="selectionDescription">Description for the sheet name</param>
+    /// <returns>True if successful</returns>
+    private bool CreateBOMFromExport(string tempExportFile, string bomFilePath, string selectionDescription)
+    {
+        try
+        {
+            // Copy the export file to the BOM location with proper extension
+            File.Copy(tempExportFile, bomFilePath, true);
+            
+            // Open and rename the sheet to match the selection
+            return RenameFirstSheet(bomFilePath, selectionDescription);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Error creating BOM from export: " + ex.Message, "BOM Creation Error", 
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
     }
 
     /// <summary>
-    /// Runs BOM merge in an external PowerShell process to isolate Excel COM from EPLAN host.
+    /// Renames the first sheet in an Excel file
     /// </summary>
-    private bool AddLabelToBOMExternal(string bomFilePath, string tempExportFile, string selectionDescription, out string errorText)
+    /// <param name="filePath">Path to Excel file</param>
+    /// <param name="newName">New name for the sheet</param>
+    /// <returns>True if successful</returns>
+    private bool RenameFirstSheet(string filePath, string newName)
     {
-        errorText = string.Empty;
-        string scriptPath = string.Empty;
-
+        object excelApp = null;
+        object workbook = null;
+        
         try
         {
-            scriptPath = Path.Combine(Path.GetTempPath(), "ExportLabelSelection_MergeBom.ps1");
-            File.WriteAllText(scriptPath, GetBomMergePowerShellScript());
-
-            ProcessStartInfo psi = new ProcessStartInfo();
-            psi.FileName = "powershell.exe";
-            psi.Arguments =
-                "-NoProfile -ExecutionPolicy Bypass -File " + QuotePowerShellArgument(scriptPath) +
-                " -BomFilePath " + QuotePowerShellArgument(bomFilePath) +
-                " -ExportFilePath " + QuotePowerShellArgument(tempExportFile) +
-                " -SheetNameBase " + QuotePowerShellArgument(selectionDescription);
-            psi.UseShellExecute = false;
-            psi.RedirectStandardOutput = true;
-            psi.RedirectStandardError = true;
-            psi.CreateNoWindow = true;
-
-            using (Process process = Process.Start(psi))
-            {
-                string stdOut = process.StandardOutput.ReadToEnd();
-                string stdErr = process.StandardError.ReadToEnd();
-                process.WaitForExit();
-
-                if (process.ExitCode == 0)
-                    return true;
-
-                errorText = "External BOM merge failed (exit code " + process.ExitCode + ").";
-                if (!string.IsNullOrWhiteSpace(stdOut)) errorText += "\n\nStdOut:\n" + stdOut.Trim();
-                if (!string.IsNullOrWhiteSpace(stdErr)) errorText += "\n\nStdErr:\n" + stdErr.Trim();
-                return false;
-            }
+            Type excelType = Type.GetTypeFromProgID("Excel.Application");
+            excelApp = Activator.CreateInstance(excelType);
+            excelType.InvokeMember("Visible", BindingFlags.SetProperty, null, excelApp, new object[] { false });
+            
+            object workbooks = excelType.InvokeMember("Workbooks", BindingFlags.GetProperty, null, excelApp, null);
+            workbook = workbooks.GetType().InvokeMember("Open", BindingFlags.InvokeMethod, null, workbooks, new object[] { filePath });
+            
+            object worksheets = workbook.GetType().InvokeMember("Worksheets", BindingFlags.GetProperty, null, workbook, null);
+            object firstSheet = worksheets.GetType().InvokeMember("Item", BindingFlags.GetProperty, null, worksheets, new object[] { 1 });
+            
+            firstSheet.GetType().InvokeMember("Name", BindingFlags.SetProperty, null, firstSheet, new object[] { newName });
+            
+            workbook.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, workbook, null);
+            workbook.GetType().InvokeMember("Close", BindingFlags.InvokeMethod, null, workbook, new object[] { false });
+            excelType.InvokeMember("Quit", BindingFlags.InvokeMethod, null, excelApp, null);
+            
+            return true;
         }
-        catch (Exception ex)
+        catch
         {
-            errorText = "Failed to execute external BOM merge: " + ex.Message;
-            WriteErrorLog("AddLabelToBOMExternal", "Failed to run PowerShell merge helper.", ex);
-            return false;
+            return false; // Non-critical error, BOM still created
         }
         finally
         {
-            try
-            {
-                if (!string.IsNullOrEmpty(scriptPath) && File.Exists(scriptPath))
-                    File.Delete(scriptPath);
-            }
-            catch
-            {
-                // Cleanup failure is non-critical.
-            }
+            if (workbook != null) try { Marshal.ReleaseComObject(workbook); } catch { }
+            if (excelApp != null) try { Marshal.ReleaseComObject(excelApp); } catch { }
         }
     }
 
@@ -502,170 +728,6 @@ public class ExportLabelSelection_Extension
         catch
         {
             return false; // Sheet doesn't exist
-        }
-    }
-
-    /// <summary>
-    /// Quotes a value for PowerShell command-line argument passing.
-    /// </summary>
-    private string QuotePowerShellArgument(string value)
-    {
-        if (value == null) value = string.Empty;
-        return "\"" + value.Replace("\"", "\"\"") + "\"";
-    }
-
-    /// <summary>
-    /// Returns the BOM merge helper PowerShell script.
-    /// </summary>
-    private string GetBomMergePowerShellScript()
-    {
-        return
-@"param(
-    [Parameter(Mandatory=$true)][string]$BomFilePath,
-    [Parameter(Mandatory=$true)][string]$ExportFilePath,
-    [Parameter(Mandatory=$true)][string]$SheetNameBase
-)
-
-$ErrorActionPreference = 'Stop'
-$excel = $null
-$bom = $null
-$export = $null
-$bomSheets = $null
-$exportSheet = $null
-$lastSheet = $null
-$newSheet = $null
-
-function Get-UniqueSheetName {
-    param(
-        [Parameter(Mandatory=$true)]$Worksheets,
-        [Parameter(Mandatory=$true)][string]$BaseName
-    )
-
-    $name = $BaseName
-    $counter = 1
-
-    while ($true) {
-        $exists = $false
-        try { $null = $Worksheets.Item($name); $exists = $true } catch { $exists = $false }
-        if (-not $exists) { return $name }
-
-        $suffix = '_' + $counter
-        $maxLen = 31 - $suffix.Length
-        $prefix = if ($BaseName.Length -gt $maxLen) { $BaseName.Substring(0, $maxLen) } else { $BaseName }
-        $name = $prefix + $suffix
-
-        $counter++
-        if ($counter -gt 100) {
-            $rand = Get-Random -Minimum 100 -Maximum 999
-            $prefix2 = if ($BaseName.Length -gt 27) { $BaseName.Substring(0, 27) } else { $BaseName }
-            return $prefix2 + '_' + $rand
-        }
-    }
-}
-
-try {
-    $excel = New-Object -ComObject Excel.Application
-    $excel.DisplayAlerts = $false
-    $excel.ScreenUpdating = $false
-
-    $bom = $excel.Workbooks.Open($BomFilePath, $null, $false)
-    $export = $excel.Workbooks.Open($ExportFilePath, $null, $true)
-
-    $bomSheets = $bom.Worksheets
-    $exportSheet = $export.Worksheets.Item(1)
-    $lastSheet = $bomSheets.Item($bomSheets.Count)
-
-    $exportSheet.Copy([System.Type]::Missing, $lastSheet)
-    $newSheet = $bom.ActiveSheet
-    $newSheet.Name = Get-UniqueSheetName -Worksheets $bomSheets -BaseName $SheetNameBase
-
-    $export.Close($false)
-    $bom.Save()
-    $bom.Close($false)
-    exit 0
-}
-catch {
-    $ex = $_.Exception
-    $hr = 'N/A'
-    if ($ex -and $ex.HResult) {
-        $hr = ('0x{0:X8}' -f ($ex.HResult -band 0xffffffff))
-    }
-
-    Write-Output ('ERROR: ' + $ex.Message)
-    Write-Output ('TYPE: ' + $ex.GetType().FullName)
-    Write-Output ('HRESULT: ' + $hr)
-    exit 2
-}
-finally {
-    if ($newSheet -ne $null) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($newSheet) } catch {} }
-    if ($lastSheet -ne $null) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($lastSheet) } catch {} }
-    if ($exportSheet -ne $null) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($exportSheet) } catch {} }
-    if ($bomSheets -ne $null) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($bomSheets) } catch {} }
-
-    if ($export -ne $null) {
-        try { $export.Close($false) } catch {}
-        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($export) } catch {}
-    }
-    if ($bom -ne $null) {
-        try { $bom.Close($false) } catch {}
-        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($bom) } catch {}
-    }
-    if ($excel -ne $null) {
-        try { $excel.Quit() } catch {}
-        try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($excel) } catch {}
-    }
-
-    [GC]::Collect()
-    [GC]::WaitForPendingFinalizers()
-}";
-    }
-
-    /// <summary>
-    /// Returns the log file path in the active project's DOC folder.
-    /// </summary>
-    private string GetErrorLogPath()
-    {
-        string projectPath = PathMap.SubstitutePath("$(PROJECTPATH)");
-        string docFolderPath = Path.Combine(projectPath, "DOC");
-
-        if (!Directory.Exists(docFolderPath))
-            Directory.CreateDirectory(docFolderPath);
-
-        return Path.Combine(docFolderPath, ERROR_LOG_FILE_NAME);
-    }
-
-    /// <summary>
-    /// Appends a timestamped error entry for troubleshooting.
-    /// </summary>
-    private void WriteErrorLog(string stage, string message, Exception ex)
-    {
-        try
-        {
-            string logPath = GetErrorLogPath();
-            string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
-            string hresult = ex != null ? "0x" + ex.HResult.ToString("X8") : "N/A";
-            string exceptionType = ex != null ? ex.GetType().FullName : "N/A";
-            string exceptionMessage = ex != null ? ex.Message : "N/A";
-            string stackTrace = ex != null ? ex.StackTrace : "N/A";
-
-            string logEntry =
-                "[" + timestamp + "]" + Environment.NewLine +
-                "Stage: " + stage + Environment.NewLine +
-                "Message: " + message + Environment.NewLine +
-                "HResult: " + hresult + Environment.NewLine +
-                "ExceptionType: " + exceptionType + Environment.NewLine +
-                "ExceptionMessage: " + exceptionMessage + Environment.NewLine +
-                "StackTrace:" + Environment.NewLine + stackTrace + Environment.NewLine +
-                "----------------------------------------" + Environment.NewLine;
-
-            lock (LOG_LOCK)
-            {
-                File.AppendAllText(logPath, logEntry);
-            }
-        }
-        catch
-        {
-            // Logging must never interrupt script execution.
         }
     }
     #endregion
