@@ -10,7 +10,7 @@ using Eplan.EplApi.Scripting;
 /* How to use this script:
  * 1. Copy this script into your EPLAN Scripts directory (e.g. C:\EPLAN\Scripts\)
  * 2. Open EPLAN and go to File -> Extras -> Interfaces -> Script: Load
- * 3. Select the script "Insert_X67_Extension.cs" in the file dialog and open
+ * 3. Select the script "Script_Insert_X67_Pages.cs" in the file dialog and open
  * 4. Click "OK" in the Register Script Dialog if it's already registered (this will update the script)
  * 5. A confirmation message will appear once the script is loaded successfully
   *
@@ -21,7 +21,7 @@ using Eplan.EplApi.Scripting;
 /// Extension to add context menu options for inserting macros
 /// Right-click on a page in the Page Navigator to see the options. These are specific to common insertable pages.
 /// </summary>
-public class InsertMacroContextMenu
+public class Insert_X67_Pages
 {
     private const string CONTEXT_MENU_DIALOG = "PmPageObjectTreeDialog";
     private const string CONTEXT_MENU_NAME = "1007";

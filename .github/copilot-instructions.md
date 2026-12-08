@@ -28,10 +28,10 @@ There is **no top-level build/test/lint pipeline** for the `scripts\` folder bec
 
 ## High-level architecture
 
-- `scripts\` contains the actual deliverables: standalone EPLAN script files such as `CopyMasterBOM_Extension.cs`, `ExportLabelSelection_Extension.cs`, `ExportPDFByScheme_Extension.cs`, and `ManageStructureDescriptions_Extension.cs`.
-- Most `*_Extension.cs` files register UI integrations inside EPLAN: ribbon buttons under **Tools > Scripts**, right-click menu items in the Page Navigator, or both.
-- `scripts\CollectEplanContext_Run.cs` is a diagnostic helper for Copilot-driven development. It inspects the current project, selected objects, locations, and reflective property data, then shows a report that can be pasted back into chat to guide further script work.
-- `CopyMasterBOM_Extension.cs` and `ExportLabelSelection_Extension.cs` are a linked workflow: `ExportLabelSelection` expects the BOM workbook in the project's `DOC` folder and explicitly tells the user to run `Copy Master BOM` first if it is missing.
+- `scripts\` contains the actual deliverables: standalone EPLAN script files such as `Script_BOM_Copy.cs`, `Script_BOM_Insert.cs`, `Script_Export_PDF_By_Scheme.cs`, and `Script_Structure_Identifier_Descriptions.cs`.
+- Most `Script_*.cs` files register UI integrations inside EPLAN: ribbon buttons under **Tools > Scripts**, right-click menu items in the Page Navigator, or both.
+- `scripts\Script_Collect_Objects_Data.cs` is a diagnostic helper for Copilot-driven development. It inspects the current project, selected objects, locations, and reflective property data, then shows a report that can be pasted back into chat to guide further script work.
+- `Script_BOM_Copy.cs` and `Script_BOM_Insert.cs` are a linked workflow: the BOM insert script expects the BOM workbook in the project's `DOC` folder and explicitly tells the user to run `Copy Master BOM` first if it is missing.
 - `eplan-p8-mcp-server\mcp_server\server.py` is a local MCP facade over the EPLAN Remote Client API. Its tool functions mostly delegate into `mcp_server\actions\*.py`, which all share helper logic in `actions\_base.py`.
 - `eplan-p8-mcp-server\mcp_server\eplan_connection.py` owns the Python/.NET bridge and connection lifecycle to a running EPLAN instance. That code is useful reference when a script needs the same API concepts or path/property handling.
 - `eplan-eecpro-rag-builder\` is the local documentation pipeline: scrape official docs to Markdown, build a ChromaDB index, then query it locally.
@@ -41,10 +41,10 @@ There is **no top-level build/test/lint pipeline** for the `scripts\` folder bec
 ## Key conventions
 
 - **Treat `scripts\` as source-of-truth for script behavior.** The repo is centered on EPLAN script authoring, not on extending the Python MCP server first.
-- Anchor new work on the patterns used by **working scripts** such as `CopyMasterBOM_Extension.cs` and `ExportLabelSelection_Extension.cs`.
+- Anchor new work on the patterns used by **working scripts** such as `Script_BOM_Copy.cs` and `Script_BOM_Insert.cs`.
 - Script naming is meaningful:
-  - `*_Extension.cs` usually means a reusable script that registers EPLAN UI integrations.
-  - `*_Run.cs` usually means a one-shot helper with a `[Start]` entrypoint, such as `CollectEplanContext_Run.cs`.
+  - `Script_*.cs` means a deliverable EPLAN script; the class name is the file name without the `Script_` prefix (e.g. `Script_BOM_Copy.cs` contains `public class BOM_Copy`).
+  - `Manager_Scripts.cs` is the Script Manager that loads/unloads the other scripts from inside EPLAN.
 - The common script structure is:
   1. `DeclareRegister` / `DeclareUnregister` for load and unload behavior
   2. ribbon or context-menu setup
@@ -53,8 +53,8 @@ There is **no top-level build/test/lint pipeline** for the `scripts\` folder bec
 - Scripts usually remove their own existing ribbon command before re-adding it during reload. Preserve that pattern so repeated Script: Load operations do not create duplicate commands.
 - Most scripts are defensive about EPLAN state before doing work: check `PathMap.SubstitutePath("$(PROJECTPATH)")` / `$(PROJECTNAME)` early, and fail with a user-facing `MessageBox` if no project is open.
 - `PathMap.SubstitutePath(...)` is the normal way these scripts resolve EPLAN variables such as `$(PROJECTNAME)`, `$(PROJECTPATH)`, `$(DOC)`, and `$(IMG)`.
-- `ManageStructureDescriptions_Extension.cs` has a required sidecar asset: `scripts\StructureDescriptions.xlsx`. If you change that script, keep the workbook contract in sync because the script loads rules from sheets named `+`, `++`, `=`, and `&`.
-- When you need live EPLAN object/property names, start with `scripts\CollectEplanContext_Run.cs` instead of guessing the object model. It was added specifically to gather context for future Copilot sessions.
+- `Script_Structure_Identifier_Descriptions.cs` has a required sidecar asset: `scripts\StructureDescriptions.xlsx`. If you change that script, keep the workbook contract in sync because the script loads rules from sheets named `+`, `++`, `=`, and `&`.
+- When you need live EPLAN object/property names, start with `scripts\Script_Collect_Objects_Data.cs` instead of guessing the object model. It was added specifically to gather context for future Copilot sessions.
 - The EPLAN MCP server keeps the target version in **three places**: `eplan-p8-mcp-server\mcp_server\server.py`, `eplan-p8-mcp-server\mcp_server\actions\_base.py`, and `eplan-p8-mcp-server\mcp_server\eplan_connection.py`. Keep those synchronized if the repo moves off 2026.
 - In the MCP server, action helpers return plain Python dictionaries and the MCP layer serializes them with `json.dumps(..., indent=2)`. Reuse that pattern if you extend the Python side.
 - For EEC Pro documentation questions, use the local query flow from `eplan-eecpro-rag-builder\README.md`: `python rag_query_llama.py "question" --json` before inventing formulas, macros, or scripting details.

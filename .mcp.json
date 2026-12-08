@@ -1,0 +1,38 @@
+{
+	"mcpServers": {
+		"eecpro-rag": {
+			"type": "http",
+			"url": "https://rageecpro.covaga.xyz/mcp",
+			"tools": [
+				"*"
+			]
+		},
+		"eplan": {
+			"type": "stdio",
+			"command": "C:\\Codebase\\Eplan_2026_AI_MCP_scripts/.venv/Scripts/python.exe",
+			"args": [
+				"C:\\Codebase\\Eplan_2026_AI_MCP_scripts/eplan-p8-mcp-server/mcp_server/server.py"
+			],
+			"tools": [
+				"*"
+			]
+		},
+		"eplan-rag": {
+			"type": "http",
+			"url": "https://rag2026.covaga.xyz/mcp",
+			"tools": [
+				"*"
+			]
+		},
+		"excel-csv": {
+			"type": "stdio",
+			"command": "node.exe",
+			"args": [
+				"C:\\Codebase\\Eplan_2026_AI_MCP_scripts/excel-csv-mcp-server/dist/index.js"
+			],
+			"tools": [
+				"*"
+			]
+		}
+	}
+}

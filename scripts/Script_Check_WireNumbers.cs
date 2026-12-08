@@ -23,7 +23,7 @@ using Eplan.EplApi.Scripting;
  * EPLAN pane. Rescan after changes; closing/unloading discards the snapshot.
  * Requires the EPLAN DataModel/HEServices API and appropriate licensing.
  */
-public class CheckWireNumbers_Extension
+public class Check_WireNumbers
 {
     private const string ActionName = "CheckProjectWireNumbers";
     private const string RescanActionName = "CheckProjectWireNumbersRescan";
@@ -38,6 +38,7 @@ public class CheckWireNumbers_Extension
         {
             var menu = new Eplan.EplApi.Gui.ContextMenu();
             menu.AddMenuItem(PageMenuLocation(), CommandName, ActionName, false, false);
+            RemoveLegacyRibbonCommand();
         }
         catch (Exception ex) { ShowError("Could not register the command:\n" + ErrorText(ex)); }
     }
@@ -55,8 +56,24 @@ public class CheckWireNumbers_Extension
             if (window != null && !window.IsDisposed) window.Close();
             window = null;
             new Eplan.EplApi.Gui.ContextMenu().RemoveMenuItem(PageMenuLocation(), CommandName, ActionName, false, false);
+            RemoveLegacyRibbonCommand();
         }
         catch (Exception ex) { ShowError("Could not unload the checker:\n" + ErrorText(ex)); }
+    }
+
+    private static void RemoveLegacyRibbonCommand()
+    {
+        using (var ribbon = new RibbonBar(true))
+        {
+            var tab = ribbon.GetTab("Tools") ?? ribbon.GetTab("Extras");
+            var group = tab == null ? null : tab.GetCommandGroup("Scripts");
+            if (group == null) return;
+            List<RibbonCommand> commands = new List<RibbonCommand>();
+            foreach (var command in group.Commands)
+                if (command.Value.IsCustom && command.Value.ActionCommandLine == ActionName)
+                    commands.Add(command.Value);
+            foreach (RibbonCommand command in commands) command.Remove();
+        }
     }
 
     [Start]

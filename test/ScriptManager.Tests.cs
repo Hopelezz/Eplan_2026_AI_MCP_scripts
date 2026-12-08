@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
-using Manager = ScriptManager_Extension;
+using Manager = Manager_Scripts;
 
 public static class ScriptManagerTests
 {
@@ -14,236 +14,122 @@ public static class ScriptManagerTests
         Directory.CreateDirectory(directory);
         try
         {
-            Test("candidate attributes", delegate
-            {
-                Assert(Manager.IsCandidate("[DeclareAction(\"go\")] void Go() {}"), "action not detected");
-                Assert(Manager.IsCandidate("[DeclareMenu()] void Menu() {}"), "menu not detected");
-                Assert(Manager.IsCandidate("[DeclareRegister] void Register() {} [Start] void Run() {}"), "mixed extension not detected");
-                Assert(Manager.IsCandidate("[Other, DeclareEventHandler(\"event\")] void Event() {}"), "event not detected");
-                Assert(!Manager.IsCandidate("[Start] void Run() {}"), "one-shot included");
-                Assert(!Manager.IsCandidate("// [DeclareAction(\"x\")]\n[Start] void Run() {}"), "comment included");
-                Assert(!Manager.IsCandidate("string x = \"[DeclareMenu]\"; /* [DeclareRegister] */"), "string or comment included");
-            });
-            Test("discovery and missing directory", delegate
+            Test("discovery lists all scripts except the manager", delegate
             {
                 File.WriteAllText(Path.Combine(directory, "extension.cs"), "[DeclareMenu] void Go() {}");
                 File.WriteAllText(Path.Combine(directory, "once.cs"), "[Start] void Go() {}");
-                File.WriteAllText(Path.Combine(directory, Manager.ManagerFile), "[DeclareAction] void Go() {}");
+                File.WriteAllText(Path.Combine(directory, Manager.ManagerFile), "");
                 var files = Manager.Discover(directory);
-                Assert(files.Count == 1 && files[0] == "extension.cs", "discovery returned unexpected files");
+                Assert(files.Count == 2 && files[0] == "extension.cs" && files[1] == "once.cs",
+                    "discovery returned unexpected files");
                 Throws(delegate { Manager.Discover(Path.Combine(directory, "missing")); });
             });
-            Test("repository extension discovery", delegate
+            Test("ribbon cleanup targets only known unregistered actions", delegate
             {
-                var files = Manager.Discover(Manager.ScriptsDirectory);
-                Assert(files.Contains("CopyMasterBOM_Extension.cs"), "mixed Start extension missing");
-                Assert(files.Contains("Insert_PageMacro_Extension.cs"), "menu-only extension missing");
-                Assert(files.Contains("PageNavi_ContextMenu_OpenFolders.cs"), "non-Extension filename missing");
-                Assert(!files.Contains(Manager.ManagerFile), "manager must not list itself");
-            });
-            Test("variant collision", delegate
-            {
-                Assert(Manager.IsVariantPair("ManageStructureDescriptions_Extension.cs", "MangageStructureDescriptions_Extension.cs"), "variants not identified");
-                Assert(!Manager.IsVariantPair("ManageStructureDescriptions_Extension.cs", "extension.cs"), "unrelated script flagged");
+                int lookups = 0;
+                Func<string, bool> registered = delegate(string action)
+                {
+                    lookups++;
+                    return action == "ExportPDFRev";
+                };
+                Assert(Manager.IsInactiveRepositoryCommand("ExportPDFByScheme", registered), "inactive command retained");
+                Assert(!Manager.IsInactiveRepositoryCommand("ExportPDFRev", registered), "registered command removed");
+                Assert(!Manager.IsInactiveRepositoryCommand("ExternalAction", registered), "unrelated command removed");
+                Assert(!Manager.IsInactiveRepositoryCommand("ExportPDFByScheme /option:1", registered),
+                    "customized command removed");
+                Assert(lookups == 2, "unrelated commands must not be checked");
             });
             string path = Path.Combine(directory, "state", "state.xml");
-            Test("successful enable and disable persist", delegate
+            Test("row buttons load and unload only the selected script", delegate
             {
                 var store = new Manager.StateStore(path);
-                store.Load();
-                Manager.Change(store, "extension.cs", true, delegate { return true; }, delegate { return true; });
-                var reopened = new Manager.StateStore(path);
-                reopened.Load();
-                Assert(reopened.Entries["extension.cs"] == "enabled", "enable not saved");
-                Manager.Change(reopened, "extension.cs", false, delegate { return true; }, delegate { return true; });
-                store.Load();
-                Assert(store.Entries.Count == 0, "disable not saved");
-            });
-            Test("failed and unconfirmed operations remain pending", delegate
-            {
-                var store = new Manager.StateStore(path);
-                store.Load();
-                Throws(delegate { Manager.Change(store, "extension.cs", true, delegate { return false; }, delegate { return true; }); });
-                store.Load();
-                Assert(store.Entries["extension.cs"] == "enabling", "failed enable lost its journal");
-                Throws(delegate { Manager.Change(store, "extension.cs", false, delegate { return true; }, delegate { return true; }); });
-                store.Entries.Clear();
-                store.Save();
-                Throws(delegate { Manager.Change(store, "extension.cs", true, delegate { return true; }, delegate { return false; }); });
-                store.Load();
-                Assert(store.Entries["extension.cs"] == "enabling", "unconfirmed enable lost its journal");
-                store.Entries["extension.cs"] = "enabled";
-                store.Save();
-                Throws(delegate { Manager.Change(store, "extension.cs", false, delegate { throw new Exception("EPLAN error"); }, delegate { return true; }); });
-                store.Load();
-                Assert(store.Entries["extension.cs"] == "disabling", "exception lost disable journal");
-            });
-            Test("partial failures do not erase other records", delegate
-            {
-                var store = new Manager.StateStore(path);
-                store.Entries.Clear();
-                store.Entries.Add("missing.cs", "enabled");
-                store.Save();
-                Throws(delegate { Manager.Change(store, "another.cs", true, delegate { return false; }, delegate { return true; }); });
-                store.Load();
-                Assert(store.Entries["missing.cs"] == "enabled", "existing missing entry lost");
-                Assert(store.Entries["another.cs"] == "enabling", "failed entry lost");
-            });
-            Test("window displays recorded missing and pending entries", delegate
-            {
-                var store = new Manager.StateStore(path);
-                Type type = typeof(Manager).GetNestedType("ManagerWindow", BindingFlags.NonPublic);
-                using (Form form = (Form)Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic,
-                    null, new object[] { store }, null))
-                {
-                    CheckedListBox list = null;
-                    foreach (Control control in form.Controls)
-                        if (control is CheckedListBox) list = (CheckedListBox)control;
-                    Assert(list != null, "list missing");
-                    bool missing = false;
-                    bool pending = false;
-                    foreach (object entry in list.Items)
-                    {
-                        string label = entry.ToString();
-                        missing |= label.Contains("missing.cs") && label.Contains("file missing");
-                        pending |= label.Contains("another.cs") && label.Contains("needs attention");
-                    }
-                    Assert(missing && pending, "missing or pending records are not visible");
-                }
-            });
-            Test("unchecking and applying unloads only the selected managed script", delegate
-            {
-                var store = new Manager.StateStore(path);
-                store.Entries.Clear();
-                store.Entries.Add("CopyMasterBOM_Extension.cs", "enabled");
-                store.Entries.Add("Insert_PageMacro_Extension.cs", "enabled");
+                store.Entries.Add("Script_Insert_X67_Pages.cs", "enabled");
                 store.Save();
                 int calls = 0;
-                string unloaded = null;
-                bool enabled = true;
+                int cleanups = 0;
                 Func<string, bool, bool> invoke = delegate(string name, bool enable)
                 {
                     calls++;
-                    unloaded = name;
-                    enabled = enable;
+                    Assert(name == "Script_BOM_Copy.cs", "wrong script invoked");
                     var journal = new Manager.StateStore(path);
                     journal.Load();
-                    Assert(journal.Entries[name] == "disabling", "disable was not journaled before EPLAN call");
+                    Assert(journal.Entries[name] == (enable ? "enabling" : "disabling"), "operation not journaled");
                     return true;
                 };
                 Type type = typeof(Manager).GetNestedType("ManagerWindow", BindingFlags.NonPublic);
                 using (Form form = (Form)Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic,
-                    null, new object[] { store, invoke }, null))
+                    null, new object[] { store, invoke, new Action(delegate { cleanups++; }) }, null))
                 {
-                    CheckedListBox list = null;
-                    foreach (Control control in form.Controls)
-                        if (control is CheckedListBox) list = (CheckedListBox)control;
-                    Assert(list != null, "list missing");
-                    for (int i = 0; i < list.Items.Count; i++)
-                        if (list.Items[i].ToString().StartsWith("CopyMasterBOM_Extension.cs  ["))
-                            list.SetItemChecked(i, false);
-                    type.GetMethod("ApplyChanges", BindingFlags.Instance | BindingFlags.NonPublic)
-                        .Invoke(form, new object[] { null, EventArgs.Empty });
-                    Assert(calls == 1 && unloaded == "CopyMasterBOM_Extension.cs" && !enabled,
-                        "uncheck did not invoke exactly one unload");
+                    DataGridView list = FindList(form);
+                    Label summary = (Label)type.GetField("summary", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
+                    Assert(summary.Text.Contains("1 recorded loaded"), "initial summary incorrect");
+                    int row = FindRow(list, "Script_BOM_Copy.cs");
+                    Assert((string)list.Rows[row].Cells["Status"].Value == "Not loaded", "new script status incorrect");
+                    AssertButtons(list, row, true, false);
+                    ClickAction(type, form, list, row, "Unload");
+                    Assert(calls == 0, "disabled unload invoked EPLAN");
+                    ClickAction(type, form, list, row, "Load");
+                    row = FindRow(list, "Script_BOM_Copy.cs");
+                    Assert((string)list.Rows[row].Cells["Status"].Value == "Loaded", "loaded status missing");
+                    Assert(summary.Text.Contains("2 recorded loaded"), "summary did not update after load");
+                    Assert(cleanups == 0, "load triggered ribbon cleanup");
+                    AssertButtons(list, row, false, true);
+                    ClickAction(type, form, list, row, "Load");
+                    Assert(calls == 1, "disabled load invoked EPLAN");
+                    ClickAction(type, form, list, row, "Unload");
+                    row = FindRow(list, "Script_BOM_Copy.cs");
+                    Assert((string)list.Rows[row].Cells["Status"].Value == "Not loaded", "unloaded status incorrect");
+                    Assert(summary.Text.Contains("1 recorded loaded"), "summary did not update after unload");
+                    Assert(cleanups == 1, "unload did not trigger ribbon cleanup");
+                    AssertButtons(list, row, true, false);
                     var reopened = new Manager.StateStore(path);
                     reopened.Load();
-                    Assert(!reopened.Entries.ContainsKey("CopyMasterBOM_Extension.cs")
-                        && reopened.Entries["Insert_PageMacro_Extension.cs"] == "enabled",
-                        "unload did not persist correctly or changed another entry");
+                    Assert(calls == 2 && !reopened.Entries.ContainsKey("Script_BOM_Copy.cs")
+                        && reopened.Entries["Script_Insert_X67_Pages.cs"] == "enabled", "incorrect saved state");
                 }
             });
-            Test("disable does not require confirmation after a successful action", delegate
+            Test("failures remain unknown and retries can succeed", delegate
             {
                 var store = new Manager.StateStore(path);
                 store.Load();
-                bool confirmed = false;
-                Manager.Change(store, "Insert_PageMacro_Extension.cs", false, delegate { return true; },
-                    delegate { confirmed = true; return false; });
+                Throws(delegate { Manager.Change(store, "extension.cs", true, delegate { return false; }); });
                 store.Load();
-                Assert(!confirmed && !store.Entries.ContainsKey("Insert_PageMacro_Extension.cs"),
-                    "successful unload should not require confirmation");
+                Assert(store.Entries["extension.cs"] == "enabling", "failed load lost its journal");
+                Manager.Change(store, "extension.cs", true, delegate { return true; });
+                store.Load();
+                Assert(store.Entries["extension.cs"] == "enabled", "load retry not saved");
+                Throws(delegate { Manager.Change(store, "extension.cs", false, delegate { throw new Exception("EPLAN error"); }); });
+                store.Load();
+                Assert(store.Entries["extension.cs"] == "disabling", "failed unload lost its journal");
+                Manager.Change(store, "extension.cs", false, delegate { return true; });
+                store.Load();
+                Assert(!store.Entries.ContainsKey("extension.cs"), "unload retry not saved");
             });
-            Test("unchecking a failed enable can clear its record without unloading", delegate
+            Test("legacy pending and missing records remain actionable", delegate
             {
                 var store = new Manager.StateStore(path);
                 store.Entries.Clear();
-                store.Entries.Add("ValidateProject_Extension.cs", "enabling");
-                store.Entries.Add("Insert_PageMacro_Extension.cs", "enabled");
+                store.Entries.Add("missing.cs", "enabled");
+                store.Entries.Add("missing-pending.cs", "enabling");
+                store.Entries.Add("Script_BOM_Copy.cs", "enabling");
+                store.Entries.Add("Script_Insert_X67_Pages.cs", "disabling");
                 store.Save();
-                int calls = 0;
-                Func<string, bool, bool> invoke = delegate { calls++; return true; };
-                Func<string, string, DialogResult> choice = delegate(string name, string state)
-                {
-                    Assert(name == "ValidateProject_Extension.cs" && state == "enabling", "wrong pending script");
-                    return DialogResult.No;
-                };
                 Type type = typeof(Manager).GetNestedType("ManagerWindow", BindingFlags.NonPublic);
                 using (Form form = (Form)Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic,
-                    null, new object[] { store, invoke, choice }, null))
+                    null, new object[] { store, new Func<string, bool, bool>(delegate { return true; }) }, null))
                 {
-                    CheckedListBox list = null;
-                    foreach (Control control in form.Controls)
-                        if (control is CheckedListBox) list = (CheckedListBox)control;
-                    Assert(list != null, "list missing");
-                    bool found = false;
-                    for (int i = 0; i < list.Items.Count; i++)
-                        if (list.Items[i].ToString().StartsWith("ValidateProject_Extension.cs  ["))
-                        {
-                            found = true;
-                            list.SetItemChecked(i, false);
-                        }
-                    Assert(found, "pending entry not found");
-                    type.GetMethod("ApplyChanges", BindingFlags.Instance | BindingFlags.NonPublic)
-                        .Invoke(form, new object[] { null, EventArgs.Empty });
-                    var reopened = new Manager.StateStore(path);
-                    reopened.Load();
-                    Assert(calls == 0 && !reopened.Entries.ContainsKey("ValidateProject_Extension.cs") &&
-                        reopened.Entries["Insert_PageMacro_Extension.cs"] == "enabled", "incorrect recovery state");
+                    DataGridView list = FindList(form);
+                    Label summary = (Label)type.GetField("summary", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(form);
+                    Assert(summary.Text.Contains("3 unknown"), "unknown summary incorrect");
+                    int missing = FindRow(list, "missing.cs");
+                    int pending = FindRow(list, "Script_BOM_Copy.cs");
+                    Assert(((string)list.Rows[missing].Cells["Status"].Value).Contains("file missing"), "missing status absent");
+                    AssertButtons(list, missing, false, true);
+                    Assert(((string)list.Rows[pending].Cells["Status"].Value).StartsWith("Unknown"), "pending status absent");
+                    AssertButtons(list, pending, true, false);
+                    AssertButtons(list, FindRow(list, "Script_Insert_X67_Pages.cs"), false, true);
+                    AssertButtons(list, FindRow(list, "missing-pending.cs"), false, true);
                 }
-            });
-            Test("pending recovery can unload or cancel", delegate
-            {
-                foreach (string state in new[] { "enabling", "disabling" })
-                {
-                    var store = new Manager.StateStore(path);
-                    store.Entries.Clear();
-                    store.Entries.Add("extension.cs", state);
-                    store.Save();
-                    int calls = 0;
-                    Manager.RecoverPending(store, "extension.cs", DialogResult.Cancel, delegate { calls++; return true; });
-                    store.Load();
-                    Assert(calls == 0 && store.Entries["extension.cs"] == state, "cancel changed state");
-                    Manager.RecoverPending(store, "extension.cs", DialogResult.Yes, delegate(string name)
-                    {
-                        calls++;
-                        var journal = new Manager.StateStore(path);
-                        journal.Load();
-                        Assert(journal.Entries[name] == "disabling", "unload not journaled");
-                        return true;
-                    });
-                    store.Load();
-                    Assert(calls == 1 && !store.Entries.ContainsKey("extension.cs"), "pending unload not saved");
-                }
-            });
-            Test("failed pending unload retains recovery record", delegate
-            {
-                var store = new Manager.StateStore(path);
-                store.Entries.Clear();
-                store.Entries.Add("extension.cs", "enabling");
-                store.Save();
-                Throws(delegate { Manager.RecoverPending(store, "extension.cs", DialogResult.Yes, delegate { return false; }); });
-                store.Load();
-                Assert(store.Entries["extension.cs"] == "disabling", "failed unload discarded record");
-            });
-            Test("failed pending record save restores memory state", delegate
-            {
-                string invalidParent = Path.Combine(directory, "bad-recovery-parent");
-                File.WriteAllText(invalidParent, "x");
-                var store = new Manager.StateStore(Path.Combine(invalidParent, "state.xml"));
-                store.Entries.Add("extension.cs", "enabling");
-                Throws(delegate { Manager.RecoverPending(store, "extension.cs", DialogResult.No, delegate { return true; }); });
-                Assert(store.Entries["extension.cs"] == "enabling", "failed save lost pending record");
             });
             Test("save failure does not invoke EPLAN", delegate
             {
@@ -251,7 +137,7 @@ public static class ScriptManagerTests
                 File.WriteAllText(invalidParent, "x");
                 var store = new Manager.StateStore(Path.Combine(invalidParent, "state.xml"));
                 bool invoked = false;
-                Throws(delegate { Manager.Change(store, "extension.cs", true, delegate { invoked = true; return true; }, delegate { return true; }); });
+                Throws(delegate { Manager.Change(store, "extension.cs", true, delegate { invoked = true; return true; }); });
                 Assert(!invoked && store.Entries.Count == 0, "operation proceeded without saved intent");
             });
             Test("invalid state rejected", delegate
@@ -265,6 +151,34 @@ public static class ScriptManagerTests
             return 0;
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    private static DataGridView FindList(Form form)
+    {
+        foreach (Control control in form.Controls)
+            if (control is DataGridView) return (DataGridView)control;
+        throw new Exception("Script list missing.");
+    }
+
+    private static int FindRow(DataGridView list, string name)
+    {
+        foreach (DataGridViewRow row in list.Rows)
+            if ((string)row.Cells["Script"].Value == name) return row.Index;
+        throw new Exception("Script row missing: " + name);
+    }
+
+    private static void AssertButtons(DataGridView list, int row, bool load, bool unload)
+    {
+        Assert((string)list.Rows[row].Cells["Load"].Value == "Load"
+            && (string)list.Rows[row].Cells["Unload"].Value == "Unload"
+            && object.Equals(list.Rows[row].Cells["Load"].Tag, load)
+            && object.Equals(list.Rows[row].Cells["Unload"].Tag, unload), "incorrect button state");
+    }
+
+    private static void ClickAction(Type type, Form form, DataGridView list, int row, string action)
+    {
+        type.GetMethod("ChangeScript", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(form, new object[] { list, new DataGridViewCellEventArgs(list.Columns[action].Index, row) });
     }
 
     private static void Test(string name, Action test)

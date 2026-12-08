@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Checker = CheckWireNumbers_Extension;
+using Checker = Check_WireNumbers;
 
 public static class CheckWireNumbersTests
 {

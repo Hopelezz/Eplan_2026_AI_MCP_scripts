@@ -26,7 +26,7 @@ using Eplan.EplApi.Scripting;
  * Successful changes are retained if another point fails. Failures are reported.
  * Requires the EPLAN DataModel/HEServices API and SPECIAL in the project.
  */
-public class SetConnectionDefinitionPointSymbol_Extension
+public class Exchange_Symbol_ConnectionDefinitionPoint
 {
     private const string ACTION_NAME = "SetSelectedConnectionDefinitionPointSymbolCDPNG";
     private const string COMMAND_NAME = "Set to CDPNG";

@@ -14,7 +14,7 @@ using Eplan.EplApi.Scripting;
 /* How to use this script:
  * 1. Copy this script into your EPLAN Scripts directory (e.g., C:\EPLAN\Scripts\)
  * 2. Open EPLAN and go to File -> Extras -> Interfaces -> Script: Load
- * 3. Select the script "Clipboard_Extension.cs" in the file dialog and open
+ * 3. Select the script "Script_Clipboard_Insert_IMG.cs" in the file dialog and open
  * 4. Click "OK" in the Register Script Dialog if it's already registered (this will update the script)
  * 5. A confirmation message will appear once the script is loaded successfully
  */
@@ -22,12 +22,12 @@ using Eplan.EplApi.Scripting;
 /// <summary>
 /// Extension to add clipboard image functionality to the EPLAN editor
 /// </summary>
-public class ClipboardExtension
+public class Clipboard_Insert_IMG
 {
     #region Constants
     private const string CONTEXT_MENU_DIALOG = "Editor";
     private const string CONTEXT_MENU_NAME = "Ged";
-    private const string COMPANY_PREFIX = "xxx"; // Change this to your company name or initials
+    private const string COMPANY_PREFIX = "JEUS"; // Change this to your company name or initials
     private const string IMAGE_FORMAT = ".png";
     #endregion
 

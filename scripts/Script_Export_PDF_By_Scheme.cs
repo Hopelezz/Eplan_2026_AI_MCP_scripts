@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -7,7 +8,7 @@ using Eplan.EplApi.ApplicationFramework;
 using Eplan.EplApi.Scripting;
 using Eplan.EplApi.Gui;
 
-public class ExportProjectPDF_Extension
+public class Export_PDF_By_Scheme
 {
     #region Constants
     private const string TAB_NAME_EN = "Tools";
@@ -21,14 +22,11 @@ public class ExportProjectPDF_Extension
     {
         try
         {
-            // Small delay to ensure EPLAN is ready
-            System.Threading.Thread.Sleep(100);
-            
             SetupRibbonInterface();
             
             MessageBox.Show(
-                "Export PDF Rev script has been loaded successfully!\n\n" +
-                "Find the 'Export PDF Rev' button in Tools > Scripts\n\n",
+                "Export PDF by Scheme script has been loaded successfully!\n\n" +
+                "Find the 'Export PDF by Scheme' button in Tools > Scripts.",
                 "Script Loaded",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information
@@ -52,13 +50,8 @@ public class ExportProjectPDF_Extension
         {
             RemoveRibbonInterface();
             
-            // Small delay to allow cleanup to complete
-            System.Threading.Thread.Sleep(50);
-            
             MessageBox.Show(
-                "Export PDF Rev script removed successfully!\n\n" +
-                "The 'Export PDF Rev' button has been removed from Tools > Scripts.\n" +
-                "Other script buttons remain unaffected.",
+                "Export PDF by Scheme script removed successfully!",
                 "Script Unloaded",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information
@@ -66,17 +59,8 @@ public class ExportProjectPDF_Extension
         }
         catch (Exception ex)
         {
-            // During unregistration, we still want to show critical errors
-            // but we'll be less verbose to avoid interfering with shutdown
-            if (ex.Message.Contains("critical") || ex.Message.Contains("fatal"))
-            {
-                MessageBox.Show(
-                    string.Format("Critical error during unregistration: {0}", ex.Message),
-                    "Unregistration Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning
-                );
-            }
+            MessageBox.Show("Could not remove the Export PDF by Scheme button:\n" + ex.Message,
+                "Unregistration Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
     #endregion
@@ -94,70 +78,16 @@ public class ExportProjectPDF_Extension
     }
 
     /// <summary>
-    /// Sets up the ribbon interface with the Export PDF Rev button
+    /// Sets up the ribbon interface with the Export PDF by Scheme button
     /// </summary>
     private void SetupRibbonInterface()
     {
-        try
+        using (RibbonBar ribbonBar = new RibbonBar(true))
         {
-            RibbonBar ribbonBar = new RibbonBar();
-            if (ribbonBar == null)
-            {
-                MessageBox.Show("Failed to create RibbonBar instance.", "Ribbon Error");
-                return;
-            }
-
-            // Try to find existing Tools tab using GetTabName() method for consistency
-            RibbonTab toolsTab = ribbonBar.GetTab(GetTabName(), true);
-            
-            if (toolsTab == null)
-            {
-                // Create Tools tab if it doesn't exist
-                toolsTab = ribbonBar.AddTab(GetTabName());
-            }
-
-            if (toolsTab == null)
-            {
-                MessageBox.Show("Failed to find or create Tools tab.", "Ribbon Error");
-                return;
-            }
-
-            // Try to find existing Scripts group
-            RibbonCommandGroup scriptsGroup = toolsTab.GetCommandGroup(GROUP_NAME);
-            
-            if (scriptsGroup == null)
-            {
-                // Create Scripts group if it doesn't exist
-                scriptsGroup = toolsTab.AddCommandGroup(GROUP_NAME);
-            }
-
-            if (scriptsGroup == null)
-            {
-                MessageBox.Show("Failed to find or create Scripts group in Tools tab.", "Ribbon Error");
-                return;
-            }
-
-            // Remove existing commands to prevent duplicates
-            try
-            {
-                foreach (var cmd in scriptsGroup.Commands)
-                {
-                    if (cmd.Value.ActionCommandLine == "ExportPDFRev" || cmd.Value.ActionCommandLine == "ExportPDFByScheme")
-                    {
-                        cmd.Value.Remove();
-                    }
-                }
-            }
-            catch { }
-
-            // Add Export PDF Rev button
-            scriptsGroup.AddCommand("Export PDF Rev", "ExportPDFRev", new RibbonIcon(CommandIcon.Application));
-            // Add Exporty By Scheme button
-            scriptsGroup.AddCommand("Exporty By Scheme", "ExportPDFByScheme", new RibbonIcon(CommandIcon.Application));
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(string.Format("Ribbon setup error: {0}\n\nStack trace: {1}", ex.Message, ex.StackTrace), "Ribbon Setup Error");
+            RibbonTab toolsTab = ribbonBar.GetTab(GetTabName(), true) ?? ribbonBar.AddTab(GetTabName());
+            RibbonCommandGroup scriptsGroup = toolsTab.GetCommandGroup(GROUP_NAME) ?? toolsTab.AddCommandGroup(GROUP_NAME);
+            RemoveSchemeCommands(scriptsGroup);
+            scriptsGroup.AddCommand("Export PDF by Scheme", "ExportPDFByScheme", new RibbonIcon(CommandIcon.Application));
         }
     }
 
@@ -166,34 +96,23 @@ public class ExportProjectPDF_Extension
     /// </summary>
     private void RemoveRibbonInterface()
     {
-        try
+        using (RibbonBar ribbonBar = new RibbonBar(true))
         {
-            RibbonBar ribbonBar = new RibbonBar();
-            if (ribbonBar == null) return;
-
             RibbonTab toolsTab = ribbonBar.GetTab(GetTabName(), true);
             if (toolsTab == null) return;
-
             RibbonCommandGroup scriptsGroup = toolsTab.GetCommandGroup(GROUP_NAME);
             if (scriptsGroup == null) return;
+            RemoveSchemeCommands(scriptsGroup);
+        }
+    }
 
-            // Remove only our specific commands, leave other scripts' commands intact
-            try
-            {
-                foreach (var cmd in scriptsGroup.Commands)
-                {
-                    if (cmd.Value.ActionCommandLine == "ExportPDFRev" || cmd.Value.ActionCommandLine == "ExportPDFByScheme")
-                    {
-                        cmd.Value.Remove();
-                    }
-                }
-            }
-            catch { }
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(string.Format("Ribbon removal error: {0}\n\nStack trace: {1}", ex.Message, ex.StackTrace), "Ribbon Removal Error");
-        }
+    private static void RemoveSchemeCommands(RibbonCommandGroup group)
+    {
+        List<RibbonCommand> matches = new List<RibbonCommand>();
+        foreach (var command in group.Commands)
+            if (command.Value.IsCustom && command.Value.ActionCommandLine == "ExportPDFByScheme")
+                matches.Add(command.Value);
+        foreach (RibbonCommand command in matches) command.Remove();
     }
 
     [DeclareAction("ExportPDFByScheme")]
@@ -571,7 +490,7 @@ public class ExportProjectPDF_Extension
     #endregion
 
     #region Main Action Methods
-    [DeclareAction("ExportPDFRev")]
+    [DeclareAction("ExportPDFBySchemeProjectRev")]
     public void Function()
     {
         try

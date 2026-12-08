@@ -1,4 +1,4 @@
-namespace ManageStructureDescriptionsScript
+namespace StructureIdentifierDescriptionsScript
 {
     using System;
     using System.Collections;
@@ -18,7 +18,7 @@ using Eplan.EplApi.Scripting;
 /* How to use this script:
  * 1. Copy this script AND StructureDescriptions.xlsx into your EPLAN Scripts directory.
  * 2. Open EPLAN and go to File -> Extras -> Interfaces -> Script: Load
- * 3. Select "ManageStructureDescriptions_Extension.cs" and open.
+ * 3. Select "Script_Structure_Identifier_Descriptions.cs" and open.
  * 4. Use Tools > Scripts > Validate Structure Descriptions.
  *
  * RULE MAINTENANCE:
@@ -36,7 +36,7 @@ using Eplan.EplApi.Scripting;
 /// Validates and applies structure descriptions for all EPLAN structure identifier types.
 /// Rules are loaded from StructureDescriptions.xlsx located in the same folder as this script.
 /// </summary>
-public class ManageStructureDescriptions_Extension
+public class Structure_Identifier_Descriptions
 {
     #region Constants
     private const string TAB_NAME        = "Tools";
@@ -408,7 +408,11 @@ public class ManageStructureDescriptions_Extension
     public void UnRegister()
     {
         try { RemoveRibbonInterface(); }
-        catch { }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Could not remove the Structure Descriptions button:\n" + ex.Message,
+                "Unregistration Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
     #endregion
 
@@ -419,8 +423,7 @@ public class ManageStructureDescriptions_Extension
         {
             var tab   = ribbonBar.GetTab(TAB_NAME)     ?? ribbonBar.AddTab(TAB_NAME);
             var group = tab.GetCommandGroup(GROUP_NAME) ?? tab.AddCommandGroup(GROUP_NAME);
-            var existing = group.GetCommand(ACTION_VALIDATE);
-            if (existing != null) existing.Remove();
+            RemoveStructureCommands(group);
             group.AddCommand(COMMAND_VALIDATE, ACTION_VALIDATE, new RibbonIcon(CommandIcon.Application));
         }
     }
@@ -433,9 +436,17 @@ public class ManageStructureDescriptions_Extension
             if (tab == null) return;
             var group = tab.GetCommandGroup(GROUP_NAME);
             if (group == null) return;
-            var cmd = group.GetCommand(ACTION_VALIDATE);
-            if (cmd != null) cmd.Remove();
+            RemoveStructureCommands(group);
         }
+    }
+
+    private static void RemoveStructureCommands(RibbonCommandGroup group)
+    {
+        List<RibbonCommand> commands = new List<RibbonCommand>();
+        foreach (var command in group.Commands)
+            if (command.Value.IsCustom && command.Value.ActionCommandLine == ACTION_VALIDATE)
+                commands.Add(command.Value);
+        foreach (RibbonCommand command in commands) command.Remove();
     }
     #endregion
 

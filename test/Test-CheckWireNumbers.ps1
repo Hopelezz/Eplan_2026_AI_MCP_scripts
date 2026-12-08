@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $output = Join-Path ([System.IO.Path]::GetTempPath()) ('CheckWireNumbers.Tests-' + [guid]::NewGuid().ToString('N') + '.dll')
-$script = Join-Path $PSScriptRoot '..\scripts\CheckWireNumbers_Extension.cs'
+$script = Join-Path $PSScriptRoot '..\scripts\Script_Check_WireNumbers.cs'
 $tests = Join-Path $PSScriptRoot 'CheckWireNumbers.Tests.cs'
 
 try {

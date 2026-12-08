@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $output = Join-Path ([System.IO.Path]::GetTempPath()) ('ScriptManager.Tests-' + [guid]::NewGuid().ToString('N') + '.dll')
-$script = Join-Path $PSScriptRoot '..\scripts\ScriptManager_Extension.cs'
+$script = Join-Path $PSScriptRoot '..\scripts\Manager_Scripts.cs'
 $tests = Join-Path $PSScriptRoot 'ScriptManager.Tests.cs'
 
 try {

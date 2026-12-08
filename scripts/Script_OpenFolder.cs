@@ -12,7 +12,7 @@ using Eplan.EplApi.Scripting;
 /* How to use this script:
  * 1. Copy this script into your EPLAN Scripts directory (e.g. C:\EPLAN\Scripts\)
  * 2. Open EPLAN and go to File -> Extras -> Interfaces -> Script: Load
- * 3. Select the script "OpenProjectFolder_Extension.cs" in the file dialog and open
+ * 3. Select the script "Script_OpenFolder.cs" in the file dialog and open
  * 4. Click "OK" in the Register Script Dialog if it's already registered (this will update the script)
  * 5. A confirmation message will appear once the script is loaded successfully
  */
@@ -20,7 +20,7 @@ using Eplan.EplApi.Scripting;
 /// <summary>
 /// Extension to add context menu options for opening project directories
 /// </summary>
-public class ProjectFolderExtensions
+public class OpenFolder
 {
     #region Constants
     private const string CONTEXT_MENU_DIALOG = "PmPageObjectTreeDialog";

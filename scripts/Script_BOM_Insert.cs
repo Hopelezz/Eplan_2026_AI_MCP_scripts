@@ -11,12 +11,12 @@ using Eplan.EplApi.Gui;
 using Eplan.EplApi.Scripting;
 
 // Created by Mark Spratt
-// ExportLabelSelection Extension - Exports Label (Parts List) for selected area and adds to BOM
+// BOM Insert - Exports Label (Parts List) for selected area and adds to BOM
 
 /* How to use this script:
  * 1. Copy this script into your EPLAN Scripts directory (e.g. C:\EPLAN\Scripts\)
  * 2. Open EPLAN and go to File -> Extras -> Interfaces -> Script: Load
- * 3. Select the script "ExportLabelSelection_Extension.cs" in the file dialog and open
+ * 3. Select the script "Script_BOM_Insert.cs" in the file dialog and open
  * 4. Select an area/section in EPLAN (e.g., =S+HS, =R1++MLA1+HSM1, =N1+...)
  * 5. Use the "Add Selection to BOM" button in Tools > Scripts ribbon
  * Features:
@@ -29,7 +29,7 @@ using Eplan.EplApi.Scripting;
 /// <summary>
 /// Extension to export Label (Parts List) for selected area and add to BOM
 /// </summary>
-public class ExportLabelSelection_Extension
+public class BOM_Insert
 {
     #region Constants
     private const string CONFIG_SCHEME = "Jensen BOM RevB";
@@ -43,7 +43,7 @@ public class ExportLabelSelection_Extension
     public void Register()
     {
         MessageBox.Show(
-            "ExportLabelSelection Extension script has been loaded successfully!\n\n" +
+            "BOM Insert script has been loaded successfully!\n\n" +
             "Features added:\n" +
             "• Export Label (Parts List) for selected area/section\n" +
             "• Automatically add to BOM with proper naming\n" +
@@ -60,7 +60,7 @@ public class ExportLabelSelection_Extension
     public void UnRegister()
     {
         MessageBox.Show(
-            "ExportLabelSelection Extension script removed successfully!\n\n" +
+            "BOM Insert script removed successfully!\n\n" +
             "The 'Add Selection to BOM' context menu option has been removed from the Page Navigator.",
             "Script Unloaded",
             MessageBoxButtons.OK,
@@ -98,7 +98,7 @@ public class ExportLabelSelection_Extension
     }
     public bool AutoTreat()
     {
-        Progress progress = new Progress("ExportLabelSelection_Extension");
+        Progress progress = new Progress("BOM_Insert");
         progress.SetAllowCancel(false);
         progress.ShowImmediately();
         

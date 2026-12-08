@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -58,10 +59,10 @@ public class ExportProjectPDF_Extension
                 MessageBoxIcon.Information
             );
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Silent catch during unregistration to avoid interfering with EPLAN shutdown
-            // or other scripts' unregistration process
+            MessageBox.Show("Could not remove the Export PDF Rev button:\n" + ex.Message,
+                "Unregistration Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
     #endregion
@@ -83,63 +84,34 @@ public class ExportProjectPDF_Extension
     /// </summary>
     private void SetupRibbonInterface()
     {
-        try
+        using (RibbonBar ribbonBar = new RibbonBar(true))
         {
-            RibbonBar ribbonBar = new RibbonBar();
-
-            // Try to find existing Tools tab
-            RibbonTab toolsTab = null;
-            
-            // Try English first
-            MultiLangString tabNameEN = new MultiLangString();
-            tabNameEN.AddString(ISOCode.Language.L_en_US, TAB_NAME_EN);
-            toolsTab = ribbonBar.GetTab(tabNameEN, false);
-            
-            if (toolsTab == null)
-            {
-                // Try German
-                MultiLangString tabNameDE = new MultiLangString();
-                tabNameDE.AddString(ISOCode.Language.L_de_DE, TAB_NAME_DE);
-                toolsTab = ribbonBar.GetTab(tabNameDE, false);
-            }
-
-            if (toolsTab == null)
-            {
-                MessageBox.Show("Tools tab not found. Please make sure EPLAN is fully loaded.", "Warning");
-                return;
-            }
-
-            // Try to find existing Scripts group
-            RibbonCommandGroup scriptsGroup = toolsTab.GetCommandGroup(GROUP_NAME);
-            
-            if (scriptsGroup == null)
-            {
-                // Create Scripts group if it doesn't exist
-                scriptsGroup = toolsTab.AddCommandGroup(GROUP_NAME);
-            }
-
-            if (scriptsGroup == null)
-            {
-                MessageBox.Show("Failed to find or create Scripts group in Tools tab", "Error");
-                return;
-            }
-
-            // Add our command to the existing/created Scripts group
+            RibbonTab toolsTab = ribbonBar.GetTab(GetTabName(), true) ?? ribbonBar.AddTab(GetTabName());
+            RibbonCommandGroup scriptsGroup = toolsTab.GetCommandGroup(GROUP_NAME) ?? toolsTab.AddCommandGroup(GROUP_NAME);
+            RemoveProjectCommands(scriptsGroup);
             scriptsGroup.AddCommand("Export PDF Rev", "ExportPDFRev", new RibbonIcon(CommandIcon.Application));
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(string.Format("Ribbon setup error: {0}", ex.Message), "Error");
         }
     }
 
-    /// <summary>
-    /// Clean unregistration - EPLAN will handle command cleanup automatically
-    /// </summary>
     private void RemoveRibbonInterface()
     {
-        // EPLAN automatically cleans up commands when scripts are unloaded
-        // No manual removal needed - just ensure clean shutdown
+        using (RibbonBar ribbonBar = new RibbonBar(true))
+        {
+            RibbonTab toolsTab = ribbonBar.GetTab(GetTabName(), true);
+            if (toolsTab == null) return;
+            RibbonCommandGroup scriptsGroup = toolsTab.GetCommandGroup(GROUP_NAME);
+            if (scriptsGroup == null) return;
+            RemoveProjectCommands(scriptsGroup);
+        }
+    }
+
+    private static void RemoveProjectCommands(RibbonCommandGroup group)
+    {
+        List<RibbonCommand> matches = new List<RibbonCommand>();
+        foreach (var command in group.Commands)
+            if (command.Value.IsCustom && command.Value.ActionCommandLine == "ExportPDFRev")
+                matches.Add(command.Value);
+        foreach (RibbonCommand command in matches) command.Remove();
     }
     #endregion
 

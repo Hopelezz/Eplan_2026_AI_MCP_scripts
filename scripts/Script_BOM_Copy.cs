@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -15,7 +16,7 @@ using Eplan.EplApi.Scripting;
 /* How to use this script:
  * 1. Copy this script into your EPLAN Scripts directory (e.g. C:\EPLAN\Scripts\)
  * 2. Open EPLAN and go to File -> Extras -> Interfaces -> Script: Load
- * 3. Select the script "MasterBOM_Extension.cs" in the file dialog and open
+ * 3. Select the script "Script_BOM_Copy.cs" in the file dialog and open
  * 4. Click "OK" in the Register Script Dialog if it's already registered (this will update the script)
  * 5. A confirmation message will appear once the script is loaded successfully
  * 6. Use the "Copy Master BOM" button in Tools > Scripts ribbon
@@ -29,7 +30,7 @@ using Eplan.EplApi.Scripting;
 /// <summary>
 /// Extension to automate Master BOM copying and project information population
 /// </summary>
-public class CopyMasterBOM_Extension
+public class BOM_Copy
 {
     #region Constants
     private const string TAB_NAME_EN = "Tools";
@@ -63,9 +64,6 @@ public class CopyMasterBOM_Extension
     {
         try
         {
-            // Small delay to ensure EPLAN is ready
-            System.Threading.Thread.Sleep(100);
-            
             SetupRibbonInterface();
             
             MessageBox.Show(
@@ -100,9 +98,6 @@ public class CopyMasterBOM_Extension
         {
             RemoveRibbonInterface();
             
-            // Small delay to allow cleanup to complete
-            System.Threading.Thread.Sleep(50);
-            
             MessageBox.Show(
                 "Master BOM Extension script removed successfully!\n\n" +
                 "The 'Copy Master BOM' button has been removed from Tools > Scripts.\n" +
@@ -114,17 +109,8 @@ public class CopyMasterBOM_Extension
         }
         catch (Exception ex)
         {
-            // During unregistration, we still want to show critical errors
-            // but we'll be less verbose to avoid interfering with shutdown
-            if (ex.Message.Contains("critical") || ex.Message.Contains("fatal"))
-            {
-                MessageBox.Show(
-                    string.Format("Critical error during unregistration: {0}", ex.Message),
-                    "Unregistration Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning
-                );
-            }
+            MessageBox.Show("Could not remove the Copy Master BOM button:\n" + ex.Message,
+                "Unregistration Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
     #endregion
@@ -146,61 +132,12 @@ public class CopyMasterBOM_Extension
     /// </summary>
     private void SetupRibbonInterface()
     {
-        try
+        using (RibbonBar ribbonBar = new RibbonBar(true))
         {
-            RibbonBar ribbonBar = new RibbonBar();
-            if (ribbonBar == null)
-            {
-                MessageBox.Show("Failed to create RibbonBar instance.", "Ribbon Error");
-                return;
-            }
-
-            RibbonTab ribbonTab = ribbonBar.GetTab(GetTabName(), true);
-            if (ribbonTab == null)
-            {
-                ribbonTab = ribbonBar.AddTab(GetTabName());
-            }
-
-            if (ribbonTab == null)
-            {
-                MessageBox.Show("Failed to find or create Tools tab.", "Ribbon Error");
-                return;
-            }
-
-            RibbonCommandGroup ribbonCommandGroup = ribbonTab.GetCommandGroup(GROUP_NAME);
-            if (ribbonCommandGroup == null)
-            {
-                ribbonCommandGroup = ribbonTab.AddCommandGroup(GROUP_NAME);
-            }
-
-            if (ribbonCommandGroup == null)
-            {
-                MessageBox.Show("Failed to find or create Scripts group in Tools tab.", "Ribbon Error");
-                return;
-            }
-
-            // Check if our command already exists and remove it to prevent duplicates
-            try
-            {
-                foreach (var cmd in ribbonCommandGroup.Commands)
-                {
-                    if (cmd.Value.ActionCommandLine == "CopyMasterBOMToProject")
-                    {
-                        cmd.Value.Remove();
-                        break;
-                    }
-                }
-            }
-            catch
-            {
-                // Command didn't exist - this is fine
-            }
-
+            RibbonTab ribbonTab = ribbonBar.GetTab(GetTabName(), true) ?? ribbonBar.AddTab(GetTabName());
+            RibbonCommandGroup ribbonCommandGroup = ribbonTab.GetCommandGroup(GROUP_NAME) ?? ribbonTab.AddCommandGroup(GROUP_NAME);
+            RemoveBOMCommands(ribbonCommandGroup);
             ribbonCommandGroup.AddCommand("Copy Master BOM", "CopyMasterBOMToProject", new RibbonIcon(CommandIcon.Application));
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(string.Format("Ribbon setup error: {0}\n\nStack trace: {1}", ex.Message, ex.StackTrace), "Ribbon Setup Error");
         }
     }
 
@@ -209,38 +146,23 @@ public class CopyMasterBOM_Extension
     /// </summary>
     private void RemoveRibbonInterface()
     {
-        try
+        using (RibbonBar ribbonBar = new RibbonBar(true))
         {
-            RibbonBar ribbonBar = new RibbonBar();
-            if (ribbonBar == null) return;
-
             RibbonTab ribbonTab = ribbonBar.GetTab(GetTabName(), true);
             if (ribbonTab == null) return;
-
             RibbonCommandGroup ribbonCommandGroup = ribbonTab.GetCommandGroup(GROUP_NAME);
             if (ribbonCommandGroup == null) return;
+            RemoveBOMCommands(ribbonCommandGroup);
+        }
+    }
 
-            // Remove only our specific command, leave other scripts' commands intact
-            try
-            {
-                foreach (var cmd in ribbonCommandGroup.Commands)
-                {
-                    if (cmd.Value.ActionCommandLine == "CopyMasterBOMToProject")
-                    {
-                        cmd.Value.Remove();
-                        break;
-                    }
-                }
-            }
-            catch
-            {
-                // Command might not exist - this is fine during cleanup
-            }
-        }
-        catch
-        {
-            // Silent catch during unregistration to avoid interfering with EPLAN shutdown
-        }
+    private static void RemoveBOMCommands(RibbonCommandGroup group)
+    {
+        List<RibbonCommand> matches = new List<RibbonCommand>();
+        foreach (var command in group.Commands)
+            if (command.Value.IsCustom && command.Value.ActionCommandLine == "CopyMasterBOMToProject")
+                matches.Add(command.Value);
+        foreach (RibbonCommand command in matches) command.Remove();
     }
     #endregion
 
