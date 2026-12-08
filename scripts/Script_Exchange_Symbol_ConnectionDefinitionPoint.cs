@@ -11,18 +11,21 @@ using Eplan.EplApi.Scripting;
 /* How to use:
  * 1. Copy this file into your EPLAN Scripts directory.
  * 2. Load it using File -> Extras -> Interfaces -> Script: Load.
- * 3. Select connection definition points in the graphical editor.
+ * 3. Select connection definition points or groups containing them in the graphical editor.
  * 4. Right-click and choose "Set to CDPNG", or use Tools > Scripts.
  *    Script: Run uses the same selected-object operation.
  * 5. Alternatively, select pages/groups in the Page Navigator and right-click
  *    "Set to CDPNG" to process all points on those pages.
  *
  * Target: project library SPECIAL, symbol 311 / CDPNG, Variant A (without graphic).
- * Uses [JEUS] CDPNG (SD) for Color / Number = SD; otherwise [JEUS] CDPNG.
+ * SPECIAL_en_US is not equivalent: those points are exchanged to SPECIAL.
+ * If SPECIAL is missing, add it to the project.
+ * Uses [JEUS] CDPNG (SD) for Color / Number = SD; otherwise [JEUS] CDPNG,
+ * including when Color / Number is empty.
  * Points using arrangement Conductor are untouched (case/space insensitive).
  * Points associated with a cable definition are also left untouched.
- * Empty Color / Number is reported with the full page name; that point is not changed.
- * Editor mode ignores other objects; navigator mode includes pages under groups.
+ * Editor mode expands selected groups and ignores other objects;
+ * navigator mode includes pages under groups.
  * Successful changes are retained if another point fails. Failures are reported.
  * Requires the EPLAN DataModel/HEServices API and SPECIAL in the project.
  */
@@ -155,7 +158,7 @@ public class Exchange_Symbol_ConnectionDefinitionPoint
                 {
                     MessageBox.Show(selectedPages
                         ? "No connection definition points were found on the selected pages. Select pages or groups in the Page Navigator."
-                        : "Select connection definition points in the graphical editor, then run this command again.",
+                        : "Select connection definition points or groups containing them in the graphical editor, then run this command again.",
                         COMMAND_NAME, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -166,12 +169,14 @@ public class Exchange_Symbol_ConnectionDefinitionPoint
                 Call(symbol, "Initialize", new[] { libraryType, typeof(int) }, library, SYMBOL_NUMBER);
                 if (!Convert.ToBoolean(Get(symbol, "IsValid")) ||
                     !string.Equals(Convert.ToString(Get(symbol, "Name")), SYMBOL_NAME, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("The active project's SPECIAL symbol 311 is not CDPNG. No points were changed.");
+                    throw new InvalidOperationException("The active project's SPECIAL symbol 311 is not CDPNG. " +
+                        "Add the SPECIAL symbol library to the project's symbol libraries and retry. No points were changed.");
 
                 object target = Activator.CreateInstance(variantType);
                 Call(target, "Initialize", new[] { symbolType, typeof(int) }, symbol, VARIANT_NUMBER);
                 if (!IsTarget(target))
-                    throw new InvalidOperationException("SPECIAL / 311 / CDPNG / Variant A is unavailable in this project. No points were changed.");
+                    throw new InvalidOperationException("SPECIAL / 311 / CDPNG / Variant A is unavailable in this project. " +
+                        "Add the SPECIAL symbol library to the project's symbol libraries and retry. No points were changed.");
 
                 // Snapshot exclusions before any symbol/arrangement changes in this run.
                 var eligible = new List<object>();
@@ -312,7 +317,7 @@ public class Exchange_Symbol_ConnectionDefinitionPoint
     {
         object value = Get(Get(point, "Properties"), "CONNECTION_WIRENUMBER");
         if (Convert.ToBoolean(Get(value, "IsEmpty")))
-            throw new InvalidOperationException("Color / Number (31004) is empty. Point left unchanged.");
+            return ARRANGEMENT_NAME;
         string colorNumber = Convert.ToString(Call(value, "ToString", Type.EmptyTypes));
         return string.Equals(colorNumber.Trim(), "SD", StringComparison.OrdinalIgnoreCase)
             ? SD_ARRANGEMENT_NAME : ARRANGEMENT_NAME;
@@ -321,6 +326,7 @@ public class Exchange_Symbol_ConnectionDefinitionPoint
     private static List<object> CollectPoints(object selection, Type pointType, bool selectedPages)
     {
         var points = new List<object>();
+        Type groupType = ApiType("DataModel.Group", "DataModel");
         if (selectedPages)
         {
             Array pages = Call(selection, "GetSelectedPages", Type.EmptyTypes) as Array;
@@ -330,25 +336,38 @@ public class Exchange_Symbol_ConnectionDefinitionPoint
             {
                 if (page == null || visited.Contains(page)) continue;
                 visited.Add(page);
-                AddPoints(points, Get(page, "AllPlacements") as Array, pointType);
+                AddPoints(points, Get(page, "AllPlacements") as Array, pointType, groupType);
             }
         }
         else
         {
-            AddPoints(points, Get(selection, "Selection") as Array, pointType);
+            AddPoints(points, Get(selection, "Selection") as Array, pointType, groupType);
         }
         return points;
     }
 
-    private static void AddPoints(List<object> points, Array objects, Type pointType)
+    internal static void AddPoints(List<object> points, Array objects, Type pointType, Type groupType)
     {
         if (objects == null) throw new InvalidOperationException("EPLAN did not return a placement/selection array.");
-        foreach (object item in objects)
-            if (item != null && pointType.IsInstanceOfType(item) && !points.Contains(item))
+        var pending = new Queue<object>();
+        var visited = new List<object>();
+        foreach (object item in objects) pending.Enqueue(item);
+        while (pending.Count > 0)
+        {
+            object item = pending.Dequeue();
+            if (item == null || visited.Contains(item)) continue;
+            visited.Add(item);
+            if (pointType.IsInstanceOfType(item) && !points.Contains(item))
                 points.Add(item);
+            if (!groupType.IsInstanceOfType(item)) continue;
+            Array children = Get(item, "SubPlacements") as Array;
+            if (children == null)
+                throw new InvalidOperationException("EPLAN did not return a selected group's child placements.");
+            foreach (object child in children) pending.Enqueue(child);
+        }
     }
 
-    private static void ChangePoint(object point, object target, object manager)
+    internal static void ChangePoint(object point, object target, object manager)
     {
         // EPLAN cannot safely abort an API transaction inside an internal transaction.
         if (Convert.ToBoolean(Get(manager, "IsEplanTransactionRunning")))
@@ -421,7 +440,8 @@ public class Exchange_Symbol_ConnectionDefinitionPoint
             }
         }
         throw new InvalidOperationException("Property arrangement '" + arrangementName +
-            "' is not available for this point's CDPNG symbol. The point's changes will be rolled back.");
+            "' is not available for this point's SPECIAL / CDPNG symbol. " +
+            "The point's changes will be rolled back.");
     }
 
     private static bool IsTarget(object variant)
