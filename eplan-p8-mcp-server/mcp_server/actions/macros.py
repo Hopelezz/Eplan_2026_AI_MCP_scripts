@@ -1,14 +1,16 @@
 """
 Macro actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def generate_macros(
-    project_name: str = None,
-    destination_path: str = None,
-    scheme: str = None
+    project_name: Optional[str] = None,
+    destination_path: Optional[str] = None,
+    scheme: Optional[str] = None
 ) -> dict:
     """
     Generate macros from project.
@@ -17,6 +19,7 @@ def generate_macros(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "generatemacros",
@@ -27,7 +30,7 @@ def generate_macros(
     return manager.execute_action(action)
 
 
-def prepare_macros(project_name: str = None) -> dict:
+def prepare_macros(project_name: Optional[str] = None) -> dict:
     """
     Prepare project for macro generation.
     Action: preparemacros
@@ -35,6 +38,7 @@ def prepare_macros(project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "preparemacros",
@@ -43,7 +47,7 @@ def prepare_macros(project_name: str = None) -> dict:
     return manager.execute_action(action)
 
 
-def update_macros(project_path: str = None) -> dict:
+def update_macros(project_path: Optional[str] = None) -> dict:
     """
     Update macros in project.
     Action: XGedUpdateMacroAction
@@ -51,6 +55,7 @@ def update_macros(project_path: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XGedUpdateMacroAction",

@@ -11,13 +11,13 @@ from ._base import _get_connected_manager, _build_action
 def partsmanagement_export(
     export_file: str,
     format: str = "XPamExportXml",
-    part_numbers: List[str] = None,
-    manufacturers: List[str] = None,
-    constructions: List[str] = None,
-    connection_patterns: List[str] = None,
-    accessory_lists: List[str] = None,
-    accessory_placements: List[str] = None,
-    filter_scheme: str = None
+    part_numbers: Optional[List[str]] = None,
+    manufacturers: Optional[List[str]] = None,
+    constructions: Optional[List[str]] = None,
+    connection_patterns: Optional[List[str]] = None,
+    accessory_lists: Optional[List[str]] = None,
+    accessory_placements: Optional[List[str]] = None,
+    filter_scheme: Optional[str] = None
 ) -> dict:
     """
     Export parts and other parts management items.
@@ -44,6 +44,7 @@ def partsmanagement_export(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["partsmanagementapi", "/TYPE:EXPORT", f'/EXPORTFILE:"{export_file}"']
 
@@ -90,7 +91,7 @@ def partsmanagement_import(
     format: str = "XPamImportXml",
     mode: int = 0,
     additional_language: bool = False,
-    filter_scheme: str = None
+    filter_scheme: Optional[str] = None
 ) -> dict:
     """
     Import parts and other parts management items.
@@ -117,6 +118,7 @@ def partsmanagement_import(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["partsmanagementapi", "/TYPE:IMPORT", f'/IMPORTFILE:"{import_file}"']
 
@@ -172,6 +174,7 @@ def partsmanagement_export_by_properties(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["partsmanagementapi", f"/TYPE:{export_type}", f'/EXPORTFILE:"{export_file}"']
 

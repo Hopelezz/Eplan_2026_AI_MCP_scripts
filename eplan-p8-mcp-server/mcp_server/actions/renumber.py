@@ -8,12 +8,12 @@ from ._base import _get_connected_manager, _build_action
 
 
 def renumber_devices(
-    project_name: str = None,
+    project_name: Optional[str] = None,
     start_value: int = 1,
     step_value: int = 1,
-    config_scheme: str = None,
-    filter_scheme: str = None,
-    identifier: str = None,
+    config_scheme: Optional[str] = None,
+    filter_scheme: Optional[str] = None,
+    identifier: Optional[str] = None,
     use_selection: bool = False,
     post_numerate: bool = True,
     also_numerated_by_plc: bool = False,
@@ -38,6 +38,7 @@ def renumber_devices(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "renumber",
@@ -57,7 +58,7 @@ def renumber_devices(
 
 
 def renumber_pages(
-    project_name: str = None,
+    project_name: Optional[str] = None,
     start_value: int = 1,
     step_value: int = 1,
     structure_oriented: bool = False,
@@ -83,6 +84,7 @@ def renumber_pages(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "renumber",
@@ -100,10 +102,10 @@ def renumber_pages(
 
 
 def renumber_cables(
-    project_name: str = None,
+    project_name: Optional[str] = None,
     start_value: int = 1,
     step_value: int = 1,
-    config_scheme: str = None,
+    config_scheme: Optional[str] = None,
     use_selection: bool = False,
     keep_existing: bool = False,
     keep_identifier: bool = False
@@ -124,6 +126,7 @@ def renumber_cables(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "renumber",
@@ -140,15 +143,15 @@ def renumber_cables(
 
 
 def renumber_terminals(
-    project_name: str = None,
+    project_name: Optional[str] = None,
     start_value: int = 1,
     step_value: int = 1,
-    config_scheme: str = None,
+    config_scheme: Optional[str] = None,
     use_selection: bool = False,
     sequence: int = 0,
     extent: int = 0,
-    prefix: str = None,
-    suffix: str = None,
+    prefix: Optional[str] = None,
+    suffix: Optional[str] = None,
     post_numerate: bool = True,
     also_numerated_by_plc: bool = False,
     permit_sort_change: bool = False,
@@ -186,6 +189,7 @@ def renumber_terminals(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "renumber",
@@ -213,10 +217,10 @@ def renumber_terminals(
 
 
 def renumber_connections(
-    project_name: str = None,
-    config_scheme: str = None,
+    project_name: Optional[str] = None,
+    config_scheme: Optional[str] = None,
     use_selection: bool = False,
-    groups: Dict[int, dict] = None,
+    groups: Optional[Dict[int, dict]] = None,
     overwrite: int = 0,
     avoid_identical_designations: int = 0,
     visibility: int = 0,
@@ -248,6 +252,7 @@ def renumber_connections(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["renumber", "/TYPE:CONNECTIONS"]
 

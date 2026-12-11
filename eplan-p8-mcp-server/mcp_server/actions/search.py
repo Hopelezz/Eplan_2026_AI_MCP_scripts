@@ -9,7 +9,7 @@ from ._base import _get_connected_manager, _build_action
 
 def search_devices(
     search_item: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     case_sensitive: bool = False,
     whole_text: bool = False
 ) -> dict:
@@ -26,6 +26,7 @@ def search_devices(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "search",
@@ -40,14 +41,14 @@ def search_devices(
 
 def search_text(
     search_item: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     case_sensitive: bool = False,
     whole_text: bool = False,
     logic_pages: bool = True,
     graphic_pages: bool = True,
     evaluation_pages: bool = True,
     not_placed_functions: bool = False,
-    filter_scheme: str = None
+    filter_scheme: Optional[str] = None
 ) -> dict:
     """
     Search for text in project.
@@ -67,6 +68,7 @@ def search_text(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "search",
@@ -86,7 +88,7 @@ def search_text(
 
 def search_all_properties(
     search_item: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     case_sensitive: bool = False
 ) -> dict:
     """
@@ -101,6 +103,7 @@ def search_all_properties(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "search",
@@ -114,14 +117,14 @@ def search_all_properties(
 
 def search_page_data(
     search_item: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     case_sensitive: bool = False,
     whole_text: bool = False,
     logic_pages: bool = True,
     graphic_pages: bool = True,
     evaluation_pages: bool = True,
     not_placed_functions: bool = False,
-    filter_scheme: str = None
+    filter_scheme: Optional[str] = None
 ) -> dict:
     """
     Search through page data.
@@ -141,6 +144,7 @@ def search_page_data(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "search",
@@ -160,7 +164,7 @@ def search_page_data(
 
 def search_project_data(
     search_item: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     case_sensitive: bool = False,
     whole_text: bool = False
 ) -> dict:
@@ -177,6 +181,7 @@ def search_project_data(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "search",

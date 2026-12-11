@@ -1,13 +1,15 @@
 """
 Check/verify actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def check_project(
-    project_name: str = None,
-    verification_scheme: str = None,
+    project_name: Optional[str] = None,
+    verification_scheme: Optional[str] = None,
     verify_completed_only: bool = False
 ) -> dict:
     """
@@ -22,6 +24,7 @@ def check_project(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "check",
@@ -34,9 +37,9 @@ def check_project(
 
 
 def check_pages(
-    page_name: str = None,
-    project_name: str = None,
-    verification_scheme: str = None,
+    page_name: Optional[str] = None,
+    project_name: Optional[str] = None,
+    verification_scheme: Optional[str] = None,
     use_page_filter: bool = False
 ) -> dict:
     """
@@ -46,6 +49,7 @@ def check_pages(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "check",
@@ -59,7 +63,7 @@ def check_pages(
 
 
 def check_parts(
-    verification_scheme: str = None,
+    verification_scheme: Optional[str] = None,
     verify_completed_only: bool = False
 ) -> dict:
     """
@@ -69,6 +73,7 @@ def check_parts(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "check",

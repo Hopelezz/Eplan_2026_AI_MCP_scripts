@@ -13,6 +13,7 @@ def export_ribbon_bar(export_file: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "MfExportRibbonBarAction",
@@ -29,6 +30,7 @@ def import_ribbon_bar(import_file: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "MfImportRibbonBarAction",

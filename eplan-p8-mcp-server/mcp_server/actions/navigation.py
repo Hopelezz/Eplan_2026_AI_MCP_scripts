@@ -1,15 +1,17 @@
 """
 Edit and navigation actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def edit_open_page(
     page_name: str,
-    project_name: str = None,
-    x: float = None,
-    y: float = None
+    project_name: Optional[str] = None,
+    x: Optional[float] = None,
+    y: Optional[float] = None
 ) -> dict:
     """
     Open a specific page in the editor.
@@ -24,6 +26,7 @@ def edit_open_page(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "edit",
@@ -37,7 +40,7 @@ def edit_open_page(
 
 def edit_goto_device(
     device_name: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Navigate to a device in the project.
@@ -46,6 +49,7 @@ def edit_goto_device(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "edit",
@@ -57,7 +61,7 @@ def edit_goto_device(
 
 def edit_open_layout_space(
     installation_space: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Open a layout/installation space.
@@ -66,6 +70,7 @@ def edit_open_layout_space(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "edit",
@@ -83,6 +88,7 @@ def close_pages() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     return manager.execute_action("XGedClosePage")
 
@@ -95,6 +101,7 @@ def redraw_ged() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     return manager.execute_action("gedRedraw")
 
@@ -107,6 +114,7 @@ def get_selected_pages() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "selectionset",
@@ -115,7 +123,7 @@ def get_selected_pages() -> dict:
     return manager.execute_action(action)
 
 
-def preview_page(page_name: str = None, project_name: str = None, open: bool = True) -> dict:
+def preview_page(page_name: Optional[str] = None, project_name: Optional[str] = None, open: bool = True) -> dict:
     """
     Open or close page preview.
     Action: XSDPreviewAction
@@ -123,6 +131,7 @@ def preview_page(page_name: str = None, project_name: str = None, open: bool = T
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XSDPreviewAction",
@@ -141,6 +150,7 @@ def navigate_to_eec(object_id: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "navigateToEEC",

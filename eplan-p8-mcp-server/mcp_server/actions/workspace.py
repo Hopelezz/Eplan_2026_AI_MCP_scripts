@@ -13,6 +13,7 @@ def open_workspace(workspace_path: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "OpenWorkspaceAction",
@@ -29,6 +30,7 @@ def save_workspace(workspace_path: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "SaveWorkspaceAction",
@@ -45,5 +47,6 @@ def clean_workspace() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     return manager.execute_action("CleanWorkspaceAction")

@@ -1,6 +1,8 @@
 """
 Backup and restore actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
@@ -8,8 +10,8 @@ from ._base import _get_connected_manager, _build_action
 def backup_project(
     destination_path: str,
     archive_name: str,
-    project_name: str = None,
-    comment: str = None,
+    project_name: Optional[str] = None,
+    comment: Optional[str] = None,
     auto_copy_ref_data: bool = False,
     include_ext_docs: bool = False,
     include_images: bool = False,
@@ -32,6 +34,7 @@ def backup_project(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "backup",
@@ -54,7 +57,7 @@ def backup_masterdata(
     source_path: str,
     md_type: str,
     filename: str = "*.*",
-    comment: str = None
+    comment: Optional[str] = None
 ) -> dict:
     """
     Backup master data (forms, symbols, etc.) to disk.
@@ -72,6 +75,7 @@ def backup_masterdata(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "backup",
@@ -105,6 +109,7 @@ def restore_project(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "restore",
@@ -129,6 +134,7 @@ def restore_masterdata(archive_name: str, destination_path: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "restore",

@@ -1,14 +1,16 @@
 """
 PLC import/export actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def plc_export(
     export_file: str,
-    project_name: str = None,
-    converter: str = None
+    project_name: Optional[str] = None,
+    converter: Optional[str] = None
 ) -> dict:
     """
     Export PLC data.
@@ -17,6 +19,7 @@ def plc_export(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "plcservice",
@@ -30,8 +33,8 @@ def plc_export(
 
 def plc_import(
     import_file: str,
-    project_name: str = None,
-    converter: str = None
+    project_name: Optional[str] = None,
+    converter: Optional[str] = None
 ) -> dict:
     """
     Import PLC data.
@@ -40,6 +43,7 @@ def plc_import(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "plcservice",

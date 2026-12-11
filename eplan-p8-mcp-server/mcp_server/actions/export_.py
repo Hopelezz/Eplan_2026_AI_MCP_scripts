@@ -9,16 +9,16 @@ from ._base import _get_connected_manager, _build_action, _execute_with_quiet_mo
 
 def export_pdf_project(
     export_file: str,
-    project_name: str = None,
-    export_scheme: str = None,
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
     black_white: int = 0,
-    language: str = None,
+    language: Optional[str] = None,
     use_zoom: bool = False,
-    zoom_level: int = None,
+    zoom_level: Optional[int] = None,
     use_simple_link: bool = False,
     fast_web_view: bool = False,
     read_only: bool = False,
-    use_print_margins: bool = None,
+    use_print_margins: Optional[bool] = None,
     export_model: bool = False
 ) -> dict:
     """
@@ -63,18 +63,18 @@ def export_pdf_project(
 
 def export_pdf_pages(
     export_file: str,
-    page_names: List[str] = None,
-    page_identifiers: List[str] = None,
-    project_name: str = None,
-    export_scheme: str = None,
+    page_names: Optional[List[str]] = None,
+    page_identifiers: Optional[List[str]] = None,
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
     black_white: int = 0,
-    language: str = None,
+    language: Optional[str] = None,
     use_zoom: bool = False,
-    zoom_level: int = None,
+    zoom_level: Optional[int] = None,
     use_simple_link: bool = False,
     fast_web_view: bool = False,
     read_only: bool = False,
-    use_print_margins: bool = None,
+    use_print_margins: Optional[bool] = None,
     export_model: bool = False
 ) -> dict:
     """
@@ -138,10 +138,10 @@ def export_pdf_pages(
 
 def export_dxf_project(
     destination_path: str,
-    project_name: str = None,
-    export_scheme: str = None,
-    language: str = None,
-    target: str = None
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
+    language: Optional[str] = None,
+    target: Optional[str] = None
 ) -> dict:
     """
     Export project to DXF format.
@@ -157,6 +157,7 @@ def export_dxf_project(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "export",
@@ -171,13 +172,13 @@ def export_dxf_project(
 
 
 def export_dxf_pages(
-    destination_path: str = None,
-    page_name: str = None,
-    page_names: List[str] = None,
-    project_name: str = None,
-    export_scheme: str = None,
-    language: str = None,
-    target: str = None
+    destination_path: Optional[str] = None,
+    page_name: Optional[str] = None,
+    page_names: Optional[List[str]] = None,
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
+    language: Optional[str] = None,
+    target: Optional[str] = None
 ) -> dict:
     """
     Export pages to DXF format.
@@ -195,6 +196,7 @@ def export_dxf_pages(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["export", "/TYPE:DXFPAGE"]
 
@@ -221,10 +223,10 @@ def export_dxf_pages(
 
 def export_dwg_project(
     destination_path: str,
-    project_name: str = None,
-    export_scheme: str = None,
-    language: str = None,
-    target: str = None
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
+    language: Optional[str] = None,
+    target: Optional[str] = None
 ) -> dict:
     """
     Export project to DWG format.
@@ -240,6 +242,7 @@ def export_dwg_project(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "export",
@@ -254,13 +257,13 @@ def export_dwg_project(
 
 
 def export_dwg_pages(
-    destination_path: str = None,
-    page_name: str = None,
-    page_names: List[str] = None,
-    project_name: str = None,
-    export_scheme: str = None,
-    language: str = None,
-    target: str = None
+    destination_path: Optional[str] = None,
+    page_name: Optional[str] = None,
+    page_names: Optional[List[str]] = None,
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
+    language: Optional[str] = None,
+    target: Optional[str] = None
 ) -> dict:
     """
     Export pages to DWG format.
@@ -278,6 +281,7 @@ def export_dwg_pages(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["export", "/TYPE:DWGPAGE"]
 
@@ -303,9 +307,9 @@ def export_dwg_pages(
 
 
 def export_dxfdwg_project_scheme(
-    project_name: str = None,
-    export_scheme: str = None,
-    language: str = None,
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
+    language: Optional[str] = None,
     target: str = "FromSettings"
 ) -> dict:
     """
@@ -322,6 +326,7 @@ def export_dxfdwg_project_scheme(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "export",
@@ -335,11 +340,11 @@ def export_dxfdwg_project_scheme(
 
 
 def export_dxfdwg_pages_scheme(
-    page_names: List[str] = None,
-    page_identifiers: List[str] = None,
-    project_name: str = None,
-    export_scheme: str = None,
-    language: str = None,
+    page_names: Optional[List[str]] = None,
+    page_identifiers: Optional[List[str]] = None,
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
+    language: Optional[str] = None,
     target: str = "FromSettings"
 ) -> dict:
     """
@@ -358,6 +363,7 @@ def export_dxfdwg_pages_scheme(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["export", "/TYPE:DXFDWGPPAGESSCHEME"]
 
@@ -383,7 +389,7 @@ def export_dxfdwg_pages_scheme(
 
 def export_graphics_project(
     destination_path: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     format: str = "PNG",
     color_depth: int = 24,
     image_width: int = 1024,
@@ -406,6 +412,7 @@ def export_graphics_project(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "export",
@@ -423,8 +430,8 @@ def export_graphics_project(
 
 def export_graphics_pages(
     destination_path: str,
-    page_name: str = None,
-    project_name: str = None,
+    page_name: Optional[str] = None,
+    project_name: Optional[str] = None,
     format: str = "PNG",
     color_depth: int = 24,
     image_width: int = 1024,
@@ -450,6 +457,7 @@ def export_graphics_pages(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "export",
@@ -469,7 +477,7 @@ def export_graphics_pages(
 
 def export_pxf_project(
     export_file: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     export_masterdata: bool = True,
     export_connections: bool = False
 ) -> dict:
@@ -486,6 +494,7 @@ def export_pxf_project(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "export",
@@ -500,9 +509,9 @@ def export_pxf_project(
 
 def export_3d(
     destination_path: str,
-    project_name: str = None,
-    format: str = None,
-    installation_space: str = None
+    project_name: Optional[str] = None,
+    format: Optional[str] = None,
+    installation_space: Optional[str] = None
 ) -> dict:
     """
     Export installation spaces to 3D formats.
@@ -517,6 +526,7 @@ def export_3d(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "export3d",

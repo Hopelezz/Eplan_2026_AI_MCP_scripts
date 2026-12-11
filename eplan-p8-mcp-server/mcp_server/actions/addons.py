@@ -13,6 +13,7 @@ def load_api_module(module_path: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "EplApiModuleAction",
@@ -29,6 +30,7 @@ def register_addon(addon_path: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XSettingsRegisterAction",
@@ -45,6 +47,7 @@ def unregister_addon(addon_path: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XSettingsUnregisterAction",
@@ -67,5 +70,6 @@ def execute_raw_action(action_string: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     return manager.execute_action(action_string)

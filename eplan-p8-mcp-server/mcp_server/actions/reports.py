@@ -8,12 +8,12 @@ from ._base import _get_connected_manager, _build_action
 
 
 def update_reports(
-    project_name: str = None,
-    page_name: str = None,
-    page_names: List[str] = None,
-    page_identifiers: List[str] = None,
+    project_name: Optional[str] = None,
+    page_name: Optional[str] = None,
+    page_names: Optional[List[str]] = None,
+    page_identifiers: Optional[List[str]] = None,
     use_page_filter: bool = False,
-    page_filter_name: str = None
+    page_filter_name: Optional[str] = None
 ) -> dict:
     """
     Update project reports/evaluations.
@@ -30,6 +30,7 @@ def update_reports(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     # Determine type based on parameters
     report_type = "PROJECT"
@@ -59,12 +60,12 @@ def update_reports(
 
 
 def update_model_view_pages(
-    project_name: str = None,
-    page_name: str = None,
-    page_names: List[str] = None,
-    page_identifiers: List[str] = None,
+    project_name: Optional[str] = None,
+    page_name: Optional[str] = None,
+    page_names: Optional[List[str]] = None,
+    page_identifiers: Optional[List[str]] = None,
     use_page_filter: bool = False,
-    page_filter_name: str = None
+    page_filter_name: Optional[str] = None
 ) -> dict:
     """
     Update model views on given pages.
@@ -81,6 +82,7 @@ def update_model_view_pages(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["reports", "/TYPE:UPDATEMODELVIEWPAGES"]
 
@@ -105,8 +107,8 @@ def update_model_view_pages(
 
 
 def create_model_views(
-    project_name: str = None,
-    templates: List[str] = None,
+    project_name: Optional[str] = None,
+    templates: Optional[List[str]] = None,
     replace_existing: bool = False
 ) -> dict:
     """
@@ -121,6 +123,7 @@ def create_model_views(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["reports", "/TYPE:CREATEMODELVIEWS"]
 
@@ -137,8 +140,8 @@ def create_model_views(
 
 
 def create_copper_unfolds(
-    project_name: str = None,
-    templates: List[str] = None,
+    project_name: Optional[str] = None,
+    templates: Optional[List[str]] = None,
     replace_existing: bool = False
 ) -> dict:
     """
@@ -153,6 +156,7 @@ def create_copper_unfolds(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["reports", "/TYPE:CREATECOPPERUNFOLDS"]
 
@@ -169,8 +173,8 @@ def create_copper_unfolds(
 
 
 def create_drilling_views(
-    project_name: str = None,
-    templates: List[str] = None,
+    project_name: Optional[str] = None,
+    templates: Optional[List[str]] = None,
     replace_existing: bool = False
 ) -> dict:
     """
@@ -185,6 +189,7 @@ def create_drilling_views(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["reports", "/TYPE:CREATEDRILLINGVIEWS"]
 

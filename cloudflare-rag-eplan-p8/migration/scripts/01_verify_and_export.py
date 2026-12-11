@@ -12,7 +12,7 @@ import numpy as np
 # --- Config ---
 CHROMA_DB_PATH = os.path.join(
     os.path.dirname(__file__), "..", "..", "..",
-    "eplan-p8-mcp-server", "chroma_db_sota"
+    "eplan-p8-mcp-server", "mcp_server", "chroma_db_sota"
 )
 COLLECTION_NAME = "eplan_docs"
 OUTPUT_DIR = os.path.dirname(__file__)
@@ -51,31 +51,44 @@ def main():
         include=["embeddings", "metadatas", "documents"],
     )
 
-    dims = len(sample["embeddings"][0]) if sample["embeddings"] is not None and len(sample["embeddings"]) > 0 else 0
+    sample_embeddings = sample["embeddings"]
+    sample_metadatas = sample["metadatas"]
+    sample_documents = sample["documents"]
+    if sample_embeddings is None or len(sample_embeddings) != len(sample["ids"]):
+        raise ValueError("ChromaDB returned missing or incomplete sample embeddings")
+    if sample_metadatas is not None and len(sample_metadatas) != len(sample["ids"]):
+        raise ValueError("ChromaDB returned incomplete sample metadata")
+    if sample_documents is not None and len(sample_documents) != len(sample["ids"]):
+        raise ValueError("ChromaDB returned incomplete sample documents")
+
+    dims = len(sample_embeddings[0]) if len(sample_embeddings) > 0 else 0
     print(f"Dimensions: {dims}")
     assert dims == 768, f"Expected 768 dims, got {dims}"
 
     print(f"Sample IDs: {sample['ids'][:3]}")
     for i in range(min(3, len(sample["ids"]))):
-        meta = sample["metadatas"][i] if sample["metadatas"] else {}
-        doc = sample["documents"][i] if sample["documents"] else ""
+        meta = (sample_metadatas[i] or {}) if sample_metadatas is not None else {}
+        doc = (sample_documents[i] or "") if sample_documents is not None else ""
         title = meta.get("title", meta.get("source", "?"))
-        emb_norm = np.linalg.norm(sample["embeddings"][i])
+        emb_norm = np.linalg.norm(sample_embeddings[i])
         print(f"  {i+1}. {title}")
         print(f"     meta keys: {list(meta.keys())}")
         print(f"     doc length: {len(doc)} chars")
         print(f"     embedding norm: {emb_norm:.4f}")
 
     # Manual similarity test between first two embeddings
-    if len(sample["embeddings"]) >= 2:
-        sim = cosine_similarity(sample["embeddings"][0], sample["embeddings"][1])
+    if len(sample_embeddings) >= 2:
+        sim = cosine_similarity(sample_embeddings[0], sample_embeddings[1])
         print(f"\nCosine sim (sample 0 vs 1): {sim:.4f}")
 
     # Check for zero/nan embeddings
     zero_count = 0
     nan_count = 0
     check_batch = collection.get(limit=100, include=["embeddings"])
-    for emb in check_batch["embeddings"]:
+    check_embeddings = check_batch["embeddings"]
+    if check_embeddings is None or len(check_embeddings) != len(check_batch["ids"]):
+        raise ValueError("ChromaDB returned missing or incomplete verification embeddings")
+    for emb in check_embeddings:
         if all(v == 0 for v in emb):
             zero_count += 1
         if any(np.isnan(v) for v in emb):
@@ -111,7 +124,13 @@ def main():
         documents = batch["documents"]
 
         if not ids:
-            break
+            raise ValueError(f"ChromaDB returned an empty export batch at offset {offset} of {total}")
+        if embeddings is None or len(embeddings) != len(ids):
+            raise ValueError(f"ChromaDB returned missing or incomplete embeddings at offset {offset}")
+        if metadatas is not None and len(metadatas) != len(ids):
+            raise ValueError(f"ChromaDB returned incomplete metadata at offset {offset}")
+        if documents is not None and len(documents) != len(ids):
+            raise ValueError(f"ChromaDB returned incomplete documents at offset {offset}")
 
         # Build NDJSON file for this batch
         # Vectorize format: {"id": str, "values": [float], "metadata": {}}
@@ -132,10 +151,8 @@ def main():
                 if doc:
                     clean_meta["content"] = doc[:1000]
 
-                # Convert numpy array to list for JSON serialization
-                values = embeddings[i]
-                if hasattr(values, "tolist"):
-                    values = values.tolist()
+                # Normalize both NumPy arrays and Python sequences for JSON.
+                values = np.asarray(embeddings[i]).tolist()
 
                 record = {
                     "id": vec_id,

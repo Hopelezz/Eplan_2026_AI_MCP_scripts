@@ -11,7 +11,7 @@ import os
 import json
 import time
 import uuid
-from typing import List
+from typing import List, Optional
 from ._base import _get_connected_manager
 
 # Directory for generated scripts and results
@@ -43,6 +43,7 @@ def _execute_script(script_content: str, timeout: float = 30.0) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     _ensure_dirs()
 
@@ -122,9 +123,9 @@ def _execute_script(script_content: str, timeout: float = 30.0) -> dict:
 
 
 def parts_db_query(
-    filter_property: str = None,
-    filter_value: str = None,
-    return_properties: List[str] = None,
+    filter_property: Optional[str] = None,
+    filter_value: Optional[str] = None,
+    return_properties: Optional[List[str]] = None,
     limit: int = 100,
 ) -> dict:
     """
@@ -221,7 +222,7 @@ public class PartsQuery_{uuid.uuid4().hex[:6]}
     return _execute_script(script)
 
 
-def parts_db_count(filter_property: str = None, filter_value: str = None) -> dict:
+def parts_db_count(filter_property: Optional[str] = None, filter_value: Optional[str] = None) -> dict:
     """
     Count parts in the EPLAN parts database.
 

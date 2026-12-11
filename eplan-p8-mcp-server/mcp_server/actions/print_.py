@@ -1,17 +1,19 @@
 """
 Print actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def print_project(
-    project_name: str = None,
-    printer_name: str = None,
+    project_name: Optional[str] = None,
+    printer_name: Optional[str] = None,
     copies: int = 1,
     collate: bool = True,
     reverse: bool = False,
-    destination_file: str = None
+    destination_file: Optional[str] = None
 ) -> dict:
     """
     Print a project.
@@ -28,6 +30,7 @@ def print_project(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "print",
@@ -43,9 +46,9 @@ def print_project(
 
 
 def print_pages(
-    page_name: str = None,
-    project_name: str = None,
-    printer_name: str = None,
+    page_name: Optional[str] = None,
+    project_name: Optional[str] = None,
+    printer_name: Optional[str] = None,
     copies: int = 1,
     use_page_filter: bool = False,
     print_changed_only: bool = False
@@ -65,6 +68,7 @@ def print_pages(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "print",

@@ -1,14 +1,16 @@
 """
 Parts management actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def export_parts_list(
     export_file: str,
-    project_name: str = None,
-    format: str = None
+    project_name: Optional[str] = None,
+    format: Optional[str] = None
 ) -> dict:
     """
     Export parts list from project.
@@ -17,6 +19,7 @@ def export_parts_list(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "partslist",
@@ -30,8 +33,8 @@ def export_parts_list(
 
 def import_parts_list(
     import_file: str,
-    project_name: str = None,
-    format: str = None
+    project_name: Optional[str] = None,
+    format: Optional[str] = None
 ) -> dict:
     """
     Import parts list into project.
@@ -40,6 +43,7 @@ def import_parts_list(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "partslist",
@@ -59,6 +63,7 @@ def select_part() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     return manager.execute_action("XPamSelectPart")
 
@@ -71,6 +76,7 @@ def set_parts_data_source(data_source: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XPartsSetDataSourceAction",

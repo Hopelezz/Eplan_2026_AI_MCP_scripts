@@ -9,7 +9,7 @@ from ._base import _get_connected_manager, _build_action
 
 def export_connections(
     export_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Export connections from project.
@@ -18,6 +18,7 @@ def export_connections(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMExportConnectionsAction",
@@ -29,7 +30,7 @@ def export_connections(
 
 def export_functions(
     export_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Export functions from project.
@@ -38,6 +39,7 @@ def export_functions(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMExportFunctionAction",
@@ -49,7 +51,7 @@ def export_functions(
 
 def export_pages(
     export_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Export pages from project.
@@ -58,6 +60,7 @@ def export_pages(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMExportPagesAction",
@@ -69,7 +72,7 @@ def export_pages(
 
 def dc_import(
     import_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Import data configuration file into project.
@@ -78,6 +81,7 @@ def dc_import(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMActionDCImport",
@@ -89,7 +93,7 @@ def dc_import(
 
 def dc_export(
     export_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Export data configuration from project.
@@ -98,6 +102,7 @@ def dc_export(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMActionDCCommonExport",
@@ -109,8 +114,8 @@ def dc_export(
 
 def export_dc_article_data(
     destination: str,
-    config_scheme: str = None,
-    language: str = None,
+    config_scheme: Optional[str] = None,
+    language: Optional[str] = None,
     complete_project: bool = False,
     execution_mode: int = 0,
     immediate_import: bool = False
@@ -130,6 +135,7 @@ def export_dc_article_data(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMExportDCArticleDataAction",
@@ -145,7 +151,7 @@ def export_dc_article_data(
 
 def import_dc_article_data(
     import_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Import article data from external editing.
@@ -154,6 +160,7 @@ def import_dc_article_data(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMImportDCArticleDataAction",
@@ -165,9 +172,9 @@ def import_dc_article_data(
 
 def export_location_boxes(
     destination: str,
-    project_name: str = None,
-    config_scheme: str = None,
-    language: str = None,
+    project_name: Optional[str] = None,
+    config_scheme: Optional[str] = None,
+    language: Optional[str] = None,
     complete_project: bool = False,
     execution_mode: int = 0,
     immediate_import: bool = False
@@ -189,6 +196,7 @@ def export_location_boxes(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMExportLocationBoxesAction",
@@ -205,9 +213,9 @@ def export_location_boxes(
 
 def export_potential_definitions(
     destination: str,
-    project_name: str = None,
-    config_scheme: str = None,
-    language: str = None,
+    project_name: Optional[str] = None,
+    config_scheme: Optional[str] = None,
+    language: Optional[str] = None,
     complete_project: bool = False,
     execution_mode: int = 0,
     immediate_import: bool = False
@@ -229,6 +237,7 @@ def export_potential_definitions(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMExportPotentialDefsAction",
@@ -245,9 +254,9 @@ def export_potential_definitions(
 
 def export_pipeline_definitions(
     destination: str,
-    project_name: str = None,
-    config_scheme: str = None,
-    language: str = None,
+    project_name: Optional[str] = None,
+    config_scheme: Optional[str] = None,
+    language: Optional[str] = None,
     complete_project: bool = False,
     execution_mode: int = 0,
     immediate_import: bool = False
@@ -268,6 +277,7 @@ def export_pipeline_definitions(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMExportPipeLineDefsAction",
@@ -283,7 +293,7 @@ def export_pipeline_definitions(
 
 
 def delete_representation_type(
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Delete representation type.
@@ -292,6 +302,7 @@ def delete_representation_type(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XMDeleteReprTypeAction",
@@ -308,6 +319,7 @@ def correct_connections() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     return manager.execute_action("EsCorrectConnections")
 
@@ -320,6 +332,7 @@ def remove_unnecessary_ndps() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     return manager.execute_action("XCMRemoveUnnecessaryNDPsAction")
 
@@ -332,13 +345,14 @@ def unite_net_definition_points() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     return manager.execute_action("XCMUniteNetDefinitionPointsAction")
 
 
 def export_subproject(
     export_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Export subproject.
@@ -347,6 +361,7 @@ def export_subproject(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "subprojects",
@@ -359,7 +374,7 @@ def export_subproject(
 
 def import_subproject(
     import_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Import subproject.
@@ -368,6 +383,7 @@ def import_subproject(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "subprojects",
@@ -380,8 +396,8 @@ def import_subproject(
 
 def masterdata_operation(
     operation_type: str,
-    source_path: str = None,
-    destination_path: str = None
+    source_path: Optional[str] = None,
+    destination_path: Optional[str] = None
 ) -> dict:
     """
     Perform master data operations.
@@ -390,6 +406,7 @@ def masterdata_operation(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "masterdata",

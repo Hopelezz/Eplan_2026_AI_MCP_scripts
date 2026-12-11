@@ -1,13 +1,15 @@
 """
 Settings and configuration actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def export_settings(
     export_file: str,
-    setting_type: str = None
+    setting_type: Optional[str] = None
 ) -> dict:
     """
     Export settings to XML file.
@@ -16,6 +18,7 @@ def export_settings(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XSettingsExport",
@@ -27,7 +30,7 @@ def export_settings(
 
 def import_settings(
     import_file: str,
-    setting_type: str = None
+    setting_type: Optional[str] = None
 ) -> dict:
     """
     Import settings from XML file.
@@ -36,6 +39,7 @@ def import_settings(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XSettingsImport",
@@ -53,6 +57,7 @@ def set_setting(name: str, value: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XAfActionSetting",
@@ -62,7 +67,7 @@ def set_setting(name: str, value: str) -> dict:
     return manager.execute_action(action)
 
 
-def set_project_setting(name: str, value: str, project_name: str = None) -> dict:
+def set_project_setting(name: str, value: str, project_name: Optional[str] = None) -> dict:
     """
     Set a project setting value.
     Action: XAfActionSettingProject
@@ -70,6 +75,7 @@ def set_project_setting(name: str, value: str, project_name: str = None) -> dict
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XAfActionSettingProject",

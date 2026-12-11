@@ -40,4 +40,5 @@ def _execute_with_quiet_mode(action: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
     return manager.execute_action(action, quiet_mode=True)

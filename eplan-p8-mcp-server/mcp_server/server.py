@@ -56,7 +56,7 @@ def eplan_servers() -> str:
 
 
 @mcp.tool()
-def eplan_connect(port: str = None) -> str:
+def eplan_connect(port: Optional[str] = None) -> str:
     """Connect to EPLAN. Port is auto-detected if not specified."""
     manager = get_manager(TARGET_VERSION)
     return json.dumps(manager.connect(port=port), indent=2)
@@ -81,7 +81,7 @@ def eplan_ping() -> str:
 # ============================================================================
 
 @mcp.tool()
-def eplan_open_project(project_path: str, open_mode: str = None) -> str:
+def eplan_open_project(project_path: str, open_mode: Optional[str] = None) -> str:
     """
     Open a project in EPLAN.
 
@@ -101,13 +101,13 @@ def eplan_close_project() -> str:
 @mcp.tool()
 def eplan_project_management(
     type: str,
-    project_name: str = None,
-    filename: str = None,
-    scheme: str = None,
-    overwrite: bool = None,
-    extended_mode: bool = None,
-    projects_directory: str = None,
-    scan_subdirectories: bool = None
+    project_name: Optional[str] = None,
+    filename: Optional[str] = None,
+    scheme: Optional[str] = None,
+    overwrite: Optional[bool] = None,
+    extended_mode: Optional[bool] = None,
+    projects_directory: Optional[str] = None,
+    scan_subdirectories: Optional[bool] = None
 ) -> str:
     """
     Project management operations.
@@ -138,8 +138,8 @@ def eplan_project_management(
 def eplan_backup_project(
     destination_path: str,
     archive_name: str,
-    project_name: str = None,
-    comment: str = None,
+    project_name: Optional[str] = None,
+    comment: Optional[str] = None,
     auto_copy_ref_data: bool = False,
     include_ext_docs: bool = False,
     include_images: bool = False,
@@ -171,7 +171,7 @@ def eplan_backup_masterdata(
     source_path: str,
     md_type: str,
     filename: str = "*.*",
-    comment: str = None
+    comment: Optional[str] = None
 ) -> str:
     """
     Backup master data (forms, symbols, etc.) to disk.
@@ -229,12 +229,12 @@ def eplan_restore_masterdata(archive_name: str, destination_path: str) -> str:
 @mcp.tool()
 def eplan_export_pdf_project(
     export_file: str,
-    project_name: str = None,
-    export_scheme: str = None,
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
     black_white: int = 0,
-    language: str = None,
+    language: Optional[str] = None,
     use_zoom: bool = False,
-    zoom_level: int = None,
+    zoom_level: Optional[int] = None,
     fast_web_view: bool = False,
     read_only: bool = False
 ) -> str:
@@ -262,10 +262,10 @@ def eplan_export_pdf_project(
 def eplan_export_pdf_pages(
     export_file: str,
     page_names: List[str],
-    project_name: str = None,
-    export_scheme: str = None,
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
     black_white: int = 0,
-    language: str = None
+    language: Optional[str] = None
 ) -> str:
     """
     Export specific pages to PDF format.
@@ -279,16 +279,21 @@ def eplan_export_pdf_pages(
         language: Language code
     """
     return json.dumps(actions.export_pdf_pages(
-        export_file, page_names, project_name, export_scheme, black_white, language
+        export_file,
+        page_names=page_names,
+        project_name=project_name,
+        export_scheme=export_scheme,
+        black_white=black_white,
+        language=language
     ), indent=2)
 
 
 @mcp.tool()
 def eplan_export_dxf_project(
     destination_path: str,
-    project_name: str = None,
-    export_scheme: str = None,
-    language: str = None
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
+    language: Optional[str] = None
 ) -> str:
     """Export project to DXF format."""
     return json.dumps(actions.export_dxf_project(
@@ -299,9 +304,9 @@ def eplan_export_dxf_project(
 @mcp.tool()
 def eplan_export_dwg_project(
     destination_path: str,
-    project_name: str = None,
-    export_scheme: str = None,
-    language: str = None
+    project_name: Optional[str] = None,
+    export_scheme: Optional[str] = None,
+    language: Optional[str] = None
 ) -> str:
     """Export project to DWG format."""
     return json.dumps(actions.export_dwg_project(
@@ -312,7 +317,7 @@ def eplan_export_dwg_project(
 @mcp.tool()
 def eplan_export_graphics_project(
     destination_path: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     format: str = "PNG",
     color_depth: int = 24,
     image_width: int = 1024,
@@ -340,7 +345,7 @@ def eplan_export_graphics_project(
 @mcp.tool()
 def eplan_export_pxf_project(
     export_file: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     export_masterdata: bool = True,
     export_connections: bool = False
 ) -> str:
@@ -353,9 +358,9 @@ def eplan_export_pxf_project(
 @mcp.tool()
 def eplan_export_3d(
     destination_path: str,
-    project_name: str = None,
-    format: str = None,
-    installation_space: str = None
+    project_name: Optional[str] = None,
+    format: Optional[str] = None,
+    installation_space: Optional[str] = None
 ) -> str:
     """Export installation spaces to 3D formats."""
     return json.dumps(actions.export_3d(
@@ -394,8 +399,8 @@ def eplan_import_pxf_project(
 def eplan_import_dwg_page(
     import_file: str,
     page_name: str,
-    project_name: str = None,
-    import_scheme: str = None,
+    project_name: Optional[str] = None,
+    import_scheme: Optional[str] = None,
     x_scale: float = 1.0,
     y_scale: float = 1.0,
     x_offset: float = 0.0,
@@ -412,8 +417,8 @@ def eplan_import_dwg_page(
 def eplan_import_dxf_page(
     import_file: str,
     page_name: str,
-    project_name: str = None,
-    import_scheme: str = None,
+    project_name: Optional[str] = None,
+    import_scheme: Optional[str] = None,
     x_scale: float = 1.0,
     y_scale: float = 1.0,
     x_offset: float = 0.0,
@@ -429,8 +434,8 @@ def eplan_import_dxf_page(
 @mcp.tool()
 def eplan_import_3d(
     import_file: str,
-    project_name: str = None,
-    import_scheme: str = None
+    project_name: Optional[str] = None,
+    import_scheme: Optional[str] = None
 ) -> str:
     """Import 3D data."""
     return json.dumps(actions.import_3d(import_file, project_name, import_scheme), indent=2)
@@ -442,12 +447,12 @@ def eplan_import_3d(
 
 @mcp.tool()
 def eplan_print_project(
-    project_name: str = None,
-    printer_name: str = None,
+    project_name: Optional[str] = None,
+    printer_name: Optional[str] = None,
     copies: int = 1,
     collate: bool = True,
     reverse: bool = False,
-    destination_file: str = None
+    destination_file: Optional[str] = None
 ) -> str:
     """Print a project."""
     return json.dumps(actions.print_project(
@@ -457,9 +462,9 @@ def eplan_print_project(
 
 @mcp.tool()
 def eplan_print_pages(
-    page_name: str = None,
-    project_name: str = None,
-    printer_name: str = None,
+    page_name: Optional[str] = None,
+    project_name: Optional[str] = None,
+    printer_name: Optional[str] = None,
     copies: int = 1,
     use_page_filter: bool = False,
     print_changed_only: bool = False
@@ -476,8 +481,8 @@ def eplan_print_pages(
 
 @mcp.tool()
 def eplan_check_project(
-    project_name: str = None,
-    verification_scheme: str = None,
+    project_name: Optional[str] = None,
+    verification_scheme: Optional[str] = None,
     verify_completed_only: bool = False
 ) -> str:
     """Check/verify a project for errors and warnings."""
@@ -488,9 +493,9 @@ def eplan_check_project(
 
 @mcp.tool()
 def eplan_check_pages(
-    page_name: str = None,
-    project_name: str = None,
-    verification_scheme: str = None,
+    page_name: Optional[str] = None,
+    project_name: Optional[str] = None,
+    verification_scheme: Optional[str] = None,
     use_page_filter: bool = False
 ) -> str:
     """Check specific pages for errors and warnings."""
@@ -501,7 +506,7 @@ def eplan_check_pages(
 
 @mcp.tool()
 def eplan_check_parts(
-    verification_scheme: str = None,
+    verification_scheme: Optional[str] = None,
     verify_completed_only: bool = False
 ) -> str:
     """Check parts in the database."""
@@ -514,23 +519,26 @@ def eplan_check_parts(
 
 @mcp.tool()
 def eplan_generate_connections(
-    project_name: str = None,
-    page_name: str = None,
+    project_name: Optional[str] = None,
+    page_name: Optional[str] = None,
     rebuild_all: bool = False,
     use_page_filter: bool = False
 ) -> str:
     """Generate connections in project."""
     return json.dumps(actions.generate_connections(
-        project_name, page_name, rebuild_all, use_page_filter
+        project_name=project_name,
+        page_name=page_name,
+        rebuild_all=rebuild_all,
+        use_page_filter=use_page_filter
     ), indent=2)
 
 
 @mcp.tool()
 def eplan_generate_cables(
-    project_name: str = None,
-    creation_scheme: str = None,
-    numbering_scheme: str = None,
-    autoselect_scheme: str = None,
+    project_name: Optional[str] = None,
+    creation_scheme: Optional[str] = None,
+    numbering_scheme: Optional[str] = None,
+    autoselect_scheme: Optional[str] = None,
     keep_old_names: bool = True,
     start_value: int = 1,
     step_value: int = 1,
@@ -549,18 +557,22 @@ def eplan_generate_cables(
 
 @mcp.tool()
 def eplan_update_reports(
-    project_name: str = None,
-    page_name: str = None,
+    project_name: Optional[str] = None,
+    page_name: Optional[str] = None,
     use_page_filter: bool = False
 ) -> str:
     """Update project reports/evaluations."""
-    return json.dumps(actions.update_reports(project_name, page_name, use_page_filter), indent=2)
+    return json.dumps(actions.update_reports(
+        project_name=project_name,
+        page_name=page_name,
+        use_page_filter=use_page_filter
+    ), indent=2)
 
 
 @mcp.tool()
 def eplan_create_model_views(
-    project_name: str = None,
-    templates: List[str] = None,
+    project_name: Optional[str] = None,
+    templates: Optional[List[str]] = None,
     replace_existing: bool = False
 ) -> str:
     """Create model views."""
@@ -574,7 +586,7 @@ def eplan_create_model_views(
 @mcp.tool()
 def eplan_search_devices(
     search_item: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     case_sensitive: bool = False,
     whole_text: bool = False
 ) -> str:
@@ -585,7 +597,7 @@ def eplan_search_devices(
 @mcp.tool()
 def eplan_search_text(
     search_item: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     case_sensitive: bool = False,
     whole_text: bool = False,
     logic_pages: bool = True,
@@ -602,7 +614,7 @@ def eplan_search_text(
 @mcp.tool()
 def eplan_search_all_properties(
     search_item: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     case_sensitive: bool = False
 ) -> str:
     """Search through all properties in project."""
@@ -616,22 +628,22 @@ def eplan_search_all_properties(
 @mcp.tool()
 def eplan_open_page(
     page_name: str,
-    project_name: str = None,
-    x: float = None,
-    y: float = None
+    project_name: Optional[str] = None,
+    x: Optional[float] = None,
+    y: Optional[float] = None
 ) -> str:
     """Open a specific page in the editor."""
     return json.dumps(actions.edit_open_page(page_name, project_name, x, y), indent=2)
 
 
 @mcp.tool()
-def eplan_goto_device(device_name: str, project_name: str = None) -> str:
+def eplan_goto_device(device_name: str, project_name: Optional[str] = None) -> str:
     """Navigate to a device in the project."""
     return json.dumps(actions.edit_goto_device(device_name, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_open_layout_space(installation_space: str, project_name: str = None) -> str:
+def eplan_open_layout_space(installation_space: str, project_name: Optional[str] = None) -> str:
     """Open a layout/installation space."""
     return json.dumps(actions.edit_open_layout_space(installation_space, project_name), indent=2)
 
@@ -654,12 +666,12 @@ def eplan_redraw() -> str:
 
 @mcp.tool()
 def eplan_renumber_devices(
-    project_name: str = None,
+    project_name: Optional[str] = None,
     start_value: int = 1,
     step_value: int = 1,
-    config_scheme: str = None,
-    filter_scheme: str = None,
-    identifier: str = None,
+    config_scheme: Optional[str] = None,
+    filter_scheme: Optional[str] = None,
+    identifier: Optional[str] = None,
     use_selection: bool = False,
     post_numerate: bool = True,
     numerate_cables: bool = False
@@ -673,7 +685,7 @@ def eplan_renumber_devices(
 
 @mcp.tool()
 def eplan_renumber_pages(
-    project_name: str = None,
+    project_name: Optional[str] = None,
     start_value: int = 1,
     step_value: int = 1,
     structure_oriented: bool = False,
@@ -690,10 +702,10 @@ def eplan_renumber_pages(
 
 @mcp.tool()
 def eplan_renumber_cables(
-    project_name: str = None,
+    project_name: Optional[str] = None,
     start_value: int = 1,
     step_value: int = 1,
-    config_scheme: str = None,
+    config_scheme: Optional[str] = None,
     use_selection: bool = False,
     keep_existing: bool = False,
     keep_identifier: bool = False
@@ -707,14 +719,14 @@ def eplan_renumber_cables(
 
 @mcp.tool()
 def eplan_renumber_terminals(
-    project_name: str = None,
+    project_name: Optional[str] = None,
     start_value: int = 1,
     step_value: int = 1,
-    config_scheme: str = None,
+    config_scheme: Optional[str] = None,
     use_selection: bool = False,
     sequence: int = 0,
-    prefix: str = None,
-    suffix: str = None
+    prefix: Optional[str] = None,
+    suffix: Optional[str] = None
 ) -> str:
     """
     Renumber terminals in project.
@@ -723,8 +735,14 @@ def eplan_renumber_terminals(
         sequence: 0=Like sorting, 1=Page oriented, 2=Cable oriented, 3=Level oriented
     """
     return json.dumps(actions.renumber_terminals(
-        project_name, start_value, step_value, config_scheme,
-        use_selection, sequence, prefix, suffix
+        project_name=project_name,
+        start_value=start_value,
+        step_value=step_value,
+        config_scheme=config_scheme,
+        use_selection=use_selection,
+        sequence=sequence,
+        prefix=prefix,
+        suffix=suffix
     ), indent=2)
 
 
@@ -733,7 +751,7 @@ def eplan_renumber_terminals(
 # ============================================================================
 
 @mcp.tool()
-def eplan_translate_project(project_name: str = None) -> str:
+def eplan_translate_project(project_name: Optional[str] = None) -> str:
     """Translate a project using the translation database."""
     return json.dumps(actions.translate_project(project_name), indent=2)
 
@@ -742,8 +760,8 @@ def eplan_translate_project(project_name: str = None) -> str:
 def eplan_export_missing_translations(
     export_file: str,
     language: str,
-    project_name: str = None,
-    converter: str = None
+    project_name: Optional[str] = None,
+    converter: Optional[str] = None
 ) -> str:
     """Export missing translations list."""
     return json.dumps(actions.export_missing_translations(
@@ -752,7 +770,7 @@ def eplan_export_missing_translations(
 
 
 @mcp.tool()
-def eplan_remove_language(language: str, project_name: str = None) -> str:
+def eplan_remove_language(language: str, project_name: Optional[str] = None) -> str:
     """Remove a language from project (e.g., "en_US" or "en_US,fr_FR")."""
     return json.dumps(actions.remove_language(language, project_name), indent=2)
 
@@ -764,7 +782,7 @@ def eplan_remove_language(language: str, project_name: str = None) -> str:
 @mcp.tool()
 def eplan_export_device_list(
     export_file: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     format: str = "XDLXmlExporter"
 ) -> str:
     """Export device list from project."""
@@ -774,7 +792,7 @@ def eplan_export_device_list(
 @mcp.tool()
 def eplan_import_device_list(
     import_file: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     format: str = "XDLXmlExporter"
 ) -> str:
     """Import device list into project."""
@@ -782,7 +800,7 @@ def eplan_import_device_list(
 
 
 @mcp.tool()
-def eplan_delete_device_list(project_name: str = None) -> str:
+def eplan_delete_device_list(project_name: Optional[str] = None) -> str:
     """Delete device list from project."""
     return json.dumps(actions.delete_device_list(project_name), indent=2)
 
@@ -794,13 +812,13 @@ def eplan_delete_device_list(project_name: str = None) -> str:
 @mcp.tool()
 def eplan_create_labels(
     destination_file: str,
-    project_name: str = None,
-    config_scheme: str = None,
-    filter_scheme: str = None,
-    sort_scheme: str = None,
-    language: str = None,
-    record_repeat: int = None,
-    task_repeat: int = None,
+    project_name: Optional[str] = None,
+    config_scheme: Optional[str] = None,
+    filter_scheme: Optional[str] = None,
+    sort_scheme: Optional[str] = None,
+    language: Optional[str] = None,
+    record_repeat: Optional[int] = None,
+    task_repeat: Optional[int] = None,
     show_output: bool = False,
     use_selection: bool = False
 ) -> str:
@@ -816,13 +834,13 @@ def eplan_create_labels(
 # ============================================================================
 
 @mcp.tool()
-def eplan_compress_project(project_name: str = None) -> str:
+def eplan_compress_project(project_name: Optional[str] = None) -> str:
     """Compress a project to reduce file size."""
     return json.dumps(actions.compress_project(project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_synchronize_project(project_name: str = None) -> str:
+def eplan_synchronize_project(project_name: Optional[str] = None) -> str:
     """Synchronize project data."""
     return json.dumps(actions.synchronize_project(project_name), indent=2)
 
@@ -833,23 +851,23 @@ def eplan_synchronize_project(project_name: str = None) -> str:
 
 @mcp.tool()
 def eplan_change_layer(
-    layer_name: str = None,
-    visible: bool = None,
-    printable: bool = None,
-    editable: bool = None
+    layer_name: Optional[str] = None,
+    visible: Optional[bool] = None,
+    printable: Optional[bool] = None,
+    editable: Optional[bool] = None
 ) -> str:
     """Change graphical layer properties."""
     return json.dumps(actions.change_layer(layer_name, visible, printable, editable), indent=2)
 
 
 @mcp.tool()
-def eplan_export_layer_table(export_file: str, project_name: str = None) -> str:
+def eplan_export_layer_table(export_file: str, project_name: Optional[str] = None) -> str:
     """Export graphical layer table."""
     return json.dumps(actions.export_graphical_layer_table(export_file, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_import_layer_table(import_file: str, project_name: str = None) -> str:
+def eplan_import_layer_table(import_file: str, project_name: Optional[str] = None) -> str:
     """Import graphical layer table."""
     return json.dumps(actions.import_graphical_layer_table(import_file, project_name), indent=2)
 
@@ -860,22 +878,22 @@ def eplan_import_layer_table(import_file: str, project_name: str = None) -> str:
 
 @mcp.tool()
 def eplan_generate_macros(
-    project_name: str = None,
-    destination_path: str = None,
-    scheme: str = None
+    project_name: Optional[str] = None,
+    destination_path: Optional[str] = None,
+    scheme: Optional[str] = None
 ) -> str:
     """Generate macros from project."""
     return json.dumps(actions.generate_macros(project_name, destination_path, scheme), indent=2)
 
 
 @mcp.tool()
-def eplan_prepare_macros(project_name: str = None) -> str:
+def eplan_prepare_macros(project_name: Optional[str] = None) -> str:
     """Prepare project for macro generation."""
     return json.dumps(actions.prepare_macros(project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_update_macros(project_path: str = None) -> str:
+def eplan_update_macros(project_path: Optional[str] = None) -> str:
     """Update macros in project."""
     return json.dumps(actions.update_macros(project_path), indent=2)
 
@@ -907,13 +925,13 @@ def eplan_execute_script(script_file: str) -> str:
 # ============================================================================
 
 @mcp.tool()
-def eplan_export_settings(export_file: str, setting_type: str = None) -> str:
+def eplan_export_settings(export_file: str, setting_type: Optional[str] = None) -> str:
     """Export settings to XML file."""
     return json.dumps(actions.export_settings(export_file, setting_type), indent=2)
 
 
 @mcp.tool()
-def eplan_import_settings(import_file: str, setting_type: str = None) -> str:
+def eplan_import_settings(import_file: str, setting_type: Optional[str] = None) -> str:
     """Import settings from XML file."""
     return json.dumps(actions.import_settings(import_file, setting_type), indent=2)
 
@@ -925,7 +943,7 @@ def eplan_set_setting(name: str, value: str) -> str:
 
 
 @mcp.tool()
-def eplan_set_project_setting(name: str, value: str, project_name: str = None) -> str:
+def eplan_set_project_setting(name: str, value: str, project_name: Optional[str] = None) -> str:
     """Set a project setting value."""
     return json.dumps(actions.set_project_setting(name, value, project_name), indent=2)
 
@@ -935,37 +953,37 @@ def eplan_set_project_setting(name: str, value: str, project_name: str = None) -
 # ============================================================================
 
 @mcp.tool()
-def eplan_get_project_property(property_id: str, project_name: str = None) -> str:
+def eplan_get_project_property(property_id: str, project_name: Optional[str] = None) -> str:
     """Get a property value from the project."""
     return json.dumps(actions.get_project_property(property_id, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_set_project_property(property_id: str, value: str, project_name: str = None) -> str:
+def eplan_set_project_property(property_id: str, value: str, project_name: Optional[str] = None) -> str:
     """Set a property value on the project."""
     return json.dumps(actions.set_project_property(property_id, value, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_get_page_property(property_id: str, page_name: str = None) -> str:
+def eplan_get_page_property(property_id: str, page_name: Optional[str] = None) -> str:
     """Get a property value from the first selected page."""
     return json.dumps(actions.get_page_property(property_id, page_name), indent=2)
 
 
 @mcp.tool()
-def eplan_set_page_property(property_id: str, value: str, page_name: str = None) -> str:
+def eplan_set_page_property(property_id: str, value: str, page_name: Optional[str] = None) -> str:
     """Set a property value on selected pages."""
     return json.dumps(actions.set_page_property(property_id, value, page_name), indent=2)
 
 
 @mcp.tool()
-def eplan_export_user_properties(export_file: str, project_name: str = None) -> str:
+def eplan_export_user_properties(export_file: str, project_name: Optional[str] = None) -> str:
     """Export user properties to file."""
     return json.dumps(actions.export_user_properties(export_file, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_import_user_properties(import_file: str, project_name: str = None) -> str:
+def eplan_import_user_properties(import_file: str, project_name: Optional[str] = None) -> str:
     """Import user properties from file."""
     return json.dumps(actions.import_user_properties(import_file, project_name), indent=2)
 
@@ -975,13 +993,13 @@ def eplan_import_user_properties(import_file: str, project_name: str = None) -> 
 # ============================================================================
 
 @mcp.tool()
-def eplan_export_parts_list(export_file: str, project_name: str = None, format: str = None) -> str:
+def eplan_export_parts_list(export_file: str, project_name: Optional[str] = None, format: Optional[str] = None) -> str:
     """Export parts list from project."""
     return json.dumps(actions.export_parts_list(export_file, project_name, format), indent=2)
 
 
 @mcp.tool()
-def eplan_import_parts_list(import_file: str, project_name: str = None, format: str = None) -> str:
+def eplan_import_parts_list(import_file: str, project_name: Optional[str] = None, format: Optional[str] = None) -> str:
     """Import parts list into project."""
     return json.dumps(actions.import_parts_list(import_file, project_name, format), indent=2)
 
@@ -1003,13 +1021,13 @@ def eplan_set_parts_data_source(data_source: str) -> str:
 # ============================================================================
 
 @mcp.tool()
-def eplan_plc_export(export_file: str, project_name: str = None, converter: str = None) -> str:
+def eplan_plc_export(export_file: str, project_name: Optional[str] = None, converter: Optional[str] = None) -> str:
     """Export PLC data."""
     return json.dumps(actions.plc_export(export_file, project_name, converter), indent=2)
 
 
 @mcp.tool()
-def eplan_plc_import(import_file: str, project_name: str = None, converter: str = None) -> str:
+def eplan_plc_import(import_file: str, project_name: Optional[str] = None, converter: Optional[str] = None) -> str:
     """Import PLC data."""
     return json.dumps(actions.plc_import(import_file, project_name, converter), indent=2)
 
@@ -1041,31 +1059,31 @@ def eplan_clean_workspace() -> str:
 # ============================================================================
 
 @mcp.tool()
-def eplan_export_connections(export_file: str, project_name: str = None) -> str:
+def eplan_export_connections(export_file: str, project_name: Optional[str] = None) -> str:
     """Export connections from project."""
     return json.dumps(actions.export_connections(export_file, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_export_functions(export_file: str, project_name: str = None) -> str:
+def eplan_export_functions(export_file: str, project_name: Optional[str] = None) -> str:
     """Export functions from project."""
     return json.dumps(actions.export_functions(export_file, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_export_pages(export_file: str, project_name: str = None) -> str:
+def eplan_export_pages(export_file: str, project_name: Optional[str] = None) -> str:
     """Export pages from project."""
     return json.dumps(actions.export_pages(export_file, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_dc_import(import_file: str, project_name: str = None) -> str:
+def eplan_dc_import(import_file: str, project_name: Optional[str] = None) -> str:
     """Import data configuration file into project."""
     return json.dumps(actions.dc_import(import_file, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_dc_export(export_file: str, project_name: str = None) -> str:
+def eplan_dc_export(export_file: str, project_name: Optional[str] = None) -> str:
     """Export data configuration from project."""
     return json.dumps(actions.dc_export(export_file, project_name), indent=2)
 
@@ -1097,13 +1115,13 @@ def eplan_unite_net_definition_points() -> str:
 # ============================================================================
 
 @mcp.tool()
-def eplan_export_subproject(export_file: str, project_name: str = None) -> str:
+def eplan_export_subproject(export_file: str, project_name: Optional[str] = None) -> str:
     """Export subproject."""
     return json.dumps(actions.export_subproject(export_file, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_import_subproject(import_file: str, project_name: str = None) -> str:
+def eplan_import_subproject(import_file: str, project_name: Optional[str] = None) -> str:
     """Import subproject."""
     return json.dumps(actions.import_subproject(import_file, project_name), indent=2)
 
@@ -1129,13 +1147,13 @@ def eplan_import_ribbon_bar(import_file: str) -> str:
 # ============================================================================
 
 @mcp.tool()
-def eplan_calculate_cabinet_weight(project_name: str = None) -> str:
+def eplan_calculate_cabinet_weight(project_name: Optional[str] = None) -> str:
     """Calculate total weight of cabinet."""
     return json.dumps(actions.calculate_cabinet_weight(project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_update_segments_filling(project_name: str = None) -> str:
+def eplan_update_segments_filling(project_name: Optional[str] = None) -> str:
     """Calculate and set segment filling values."""
     return json.dumps(actions.update_segments_filling(project_name), indent=2)
 
@@ -1145,7 +1163,7 @@ def eplan_update_segments_filling(project_name: str = None) -> str:
 # ============================================================================
 
 @mcp.tool()
-def eplan_set_project_language(language: str, project_name: str = None, read_write: bool = True) -> str:
+def eplan_set_project_language(language: str, project_name: Optional[str] = None, read_write: bool = True) -> str:
     """Set project language."""
     return json.dumps(actions.set_project_language(language, project_name, read_write), indent=2)
 
@@ -1155,7 +1173,7 @@ def eplan_set_project_language(language: str, project_name: str = None, read_wri
 # ============================================================================
 
 @mcp.tool()
-def eplan_switch_project_type(project_type: str, project_name: str = None) -> str:
+def eplan_switch_project_type(project_type: str, project_name: Optional[str] = None) -> str:
     """Change the type of project."""
     return json.dumps(actions.switch_project_type(project_type, project_name), indent=2)
 
@@ -1181,7 +1199,7 @@ def eplan_get_selected_pages() -> str:
 # ============================================================================
 
 @mcp.tool()
-def eplan_preview_page(page_name: str = None, project_name: str = None, open: bool = True) -> str:
+def eplan_preview_page(page_name: Optional[str] = None, project_name: Optional[str] = None, open: bool = True) -> str:
     """Open or close page preview."""
     return json.dumps(actions.preview_page(page_name, project_name, open), indent=2)
 
@@ -1201,7 +1219,7 @@ def eplan_navigate_to_eec(object_id: str) -> str:
 # ============================================================================
 
 @mcp.tool()
-def eplan_topology_operation(operation_type: str, project_name: str = None) -> str:
+def eplan_topology_operation(operation_type: str, project_name: Optional[str] = None) -> str:
     """Perform topology-related operations."""
     return json.dumps(actions.topology_operation(operation_type, project_name), indent=2)
 
@@ -1211,7 +1229,7 @@ def eplan_topology_operation(operation_type: str, project_name: str = None) -> s
 # ============================================================================
 
 @mcp.tool()
-def eplan_import_preplanning_data(import_file: str, project_name: str = None) -> str:
+def eplan_import_preplanning_data(import_file: str, project_name: Optional[str] = None) -> str:
     """Import pre-planning data."""
     return json.dumps(actions.import_preplanning_data(import_file, project_name), indent=2)
 
@@ -1221,13 +1239,13 @@ def eplan_import_preplanning_data(import_file: str, project_name: str = None) ->
 # ============================================================================
 
 @mcp.tool()
-def eplan_export_segments_template(export_file: str, project_name: str = None) -> str:
+def eplan_export_segments_template(export_file: str, project_name: Optional[str] = None) -> str:
     """Export segment templates to file."""
     return json.dumps(actions.export_segments_template(export_file, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_import_segments_template(import_file: str, project_name: str = None) -> str:
+def eplan_import_segments_template(import_file: str, project_name: Optional[str] = None) -> str:
     """Import segment templates from file."""
     return json.dumps(actions.import_segments_template(import_file, project_name), indent=2)
 
@@ -1237,13 +1255,13 @@ def eplan_import_segments_template(import_file: str, project_name: str = None) -
 # ============================================================================
 
 @mcp.tool()
-def eplan_export_nc_data(export_file: str, project_name: str = None) -> str:
+def eplan_export_nc_data(export_file: str, project_name: Optional[str] = None) -> str:
     """Export NC data for machines."""
     return json.dumps(actions.export_nc_data(export_file, project_name), indent=2)
 
 
 @mcp.tool()
-def eplan_export_production_wiring(export_file: str, project_name: str = None) -> str:
+def eplan_export_production_wiring(export_file: str, project_name: Optional[str] = None) -> str:
     """Export production wiring data for machines."""
     return json.dumps(actions.export_production_wiring(export_file, project_name), indent=2)
 
@@ -1358,7 +1376,7 @@ def _resolve_rag_getter():
         return None, str(exc)
 
 
-def _rag_unavailable_message(import_error: str) -> dict:
+def _rag_unavailable_message(import_error: Optional[str]) -> dict:
     return {
         "success": False,
         "error": "RAG dependencies are not installed.",
@@ -1371,7 +1389,7 @@ def _rag_unavailable_message(import_error: str) -> dict:
 def eplan_docs_search(
     query: str,
     n_results: int = 5,
-    category: str = None
+    category: Optional[str] = None
 ) -> str:
     """
     Semantic search over EPLAN documentation (API Reference + User Guide).

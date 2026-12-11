@@ -28,6 +28,7 @@ def import_pxf_project(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "import",
@@ -44,8 +45,8 @@ def import_pxf_project(
 def import_dwg_page(
     import_file: str,
     page_name: str,
-    project_name: str = None,
-    import_scheme: str = None,
+    project_name: Optional[str] = None,
+    import_scheme: Optional[str] = None,
     x_scale: float = 1.0,
     y_scale: float = 1.0,
     x_offset: float = 0.0,
@@ -68,6 +69,7 @@ def import_dwg_page(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "import",
@@ -87,8 +89,8 @@ def import_dwg_page(
 def import_dxf_page(
     import_file: str,
     page_name: str,
-    project_name: str = None,
-    import_scheme: str = None,
+    project_name: Optional[str] = None,
+    import_scheme: Optional[str] = None,
     x_scale: float = 1.0,
     y_scale: float = 1.0,
     x_offset: float = 0.0,
@@ -111,6 +113,7 @@ def import_dxf_page(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "import",
@@ -130,9 +133,9 @@ def import_dxf_page(
 def import_dxfdwg_files(
     source_path: str,
     destination_path: str,
-    project_name: str = None,
-    import_scheme: str = None,
-    macro_project: str = None,
+    project_name: Optional[str] = None,
+    import_scheme: Optional[str] = None,
+    macro_project: Optional[str] = None,
     only_macro_project: bool = False,
     code_page: int = 437
 ) -> dict:
@@ -154,6 +157,7 @@ def import_dxfdwg_files(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "import",
@@ -185,6 +189,7 @@ def import_pdf_comments(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "import",
@@ -197,8 +202,8 @@ def import_pdf_comments(
 
 def import_3d(
     import_file: str,
-    project_name: str = None,
-    import_scheme: str = None
+    project_name: Optional[str] = None,
+    import_scheme: Optional[str] = None
 ) -> dict:
     """
     Import 3D data.
@@ -212,6 +217,7 @@ def import_3d(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "import3d",

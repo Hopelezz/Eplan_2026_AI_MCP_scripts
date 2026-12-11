@@ -1,11 +1,13 @@
 """
 3D / Cabinet actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
-def calculate_cabinet_weight(project_name: str = None) -> dict:
+def calculate_cabinet_weight(project_name: Optional[str] = None) -> dict:
     """
     Calculate total weight of cabinet.
     Action: XCabCalculateEnclosureTotalWeightAction
@@ -13,6 +15,7 @@ def calculate_cabinet_weight(project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XCabCalculateEnclosureTotalWeightAction",
@@ -21,7 +24,7 @@ def calculate_cabinet_weight(project_name: str = None) -> dict:
     return manager.execute_action(action)
 
 
-def update_segments_filling(project_name: str = None) -> dict:
+def update_segments_filling(project_name: Optional[str] = None) -> dict:
     """
     Calculate and set segment filling values.
     Action: UpdateSegmentsFilling
@@ -29,6 +32,7 @@ def update_segments_filling(project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "UpdateSegmentsFilling",
@@ -39,7 +43,7 @@ def update_segments_filling(project_name: str = None) -> dict:
 
 def topology_operation(
     operation_type: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Perform topology-related operations.
@@ -48,6 +52,7 @@ def topology_operation(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "Topology",
@@ -59,7 +64,7 @@ def topology_operation(
 
 def import_preplanning_data(
     import_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Import pre-planning data.
@@ -68,6 +73,7 @@ def import_preplanning_data(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "ImportPrePlanningData",
@@ -79,7 +85,7 @@ def import_preplanning_data(
 
 def export_segments_template(
     export_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Export segment templates to file.
@@ -88,6 +94,7 @@ def export_segments_template(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "ExportSegmentsTemplate",
@@ -99,7 +106,7 @@ def export_segments_template(
 
 def import_segments_template(
     import_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Import segment templates from file.
@@ -108,6 +115,7 @@ def import_segments_template(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "ImportSegmentsTemplate",

@@ -1,11 +1,13 @@
 """
 Translation actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
-def translate_project(project_name: str = None) -> dict:
+def translate_project(project_name: Optional[str] = None) -> dict:
     """
     Translate a project using the translation database.
     Action: translate
@@ -13,6 +15,7 @@ def translate_project(project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "translate",
@@ -25,8 +28,8 @@ def translate_project(project_name: str = None) -> dict:
 def export_missing_translations(
     export_file: str,
     language: str,
-    project_name: str = None,
-    converter: str = None
+    project_name: Optional[str] = None,
+    converter: Optional[str] = None
 ) -> dict:
     """
     Export missing translations list.
@@ -35,6 +38,7 @@ def export_missing_translations(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "translate",
@@ -47,7 +51,7 @@ def export_missing_translations(
     return manager.execute_action(action)
 
 
-def remove_language(language: str, project_name: str = None) -> dict:
+def remove_language(language: str, project_name: Optional[str] = None) -> dict:
     """
     Remove a language from project.
     Action: translate
@@ -58,6 +62,7 @@ def remove_language(language: str, project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "translate",

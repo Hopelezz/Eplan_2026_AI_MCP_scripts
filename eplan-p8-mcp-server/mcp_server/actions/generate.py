@@ -8,13 +8,13 @@ from ._base import _get_connected_manager, _build_action
 
 
 def generate_connections(
-    project_name: str = None,
-    page_name: str = None,
-    page_names: List[str] = None,
-    page_identifiers: List[str] = None,
+    project_name: Optional[str] = None,
+    page_name: Optional[str] = None,
+    page_names: Optional[List[str]] = None,
+    page_identifiers: Optional[List[str]] = None,
     rebuild_all: bool = False,
     use_page_filter: bool = False,
-    page_filter_name: str = None
+    page_filter_name: Optional[str] = None
 ) -> dict:
     """
     Generate connections in project.
@@ -32,6 +32,7 @@ def generate_connections(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     parts = ["generate", "/TYPE:CONNECTIONS"]
 
@@ -60,10 +61,10 @@ def generate_connections(
 
 
 def generate_cables(
-    project_name: str = None,
-    creation_scheme: str = None,
-    numbering_scheme: str = None,
-    autoselect_scheme: str = None,
+    project_name: Optional[str] = None,
+    creation_scheme: Optional[str] = None,
+    numbering_scheme: Optional[str] = None,
+    autoselect_scheme: Optional[str] = None,
     keep_old_names: bool = True,
     start_value: int = 1,
     step_value: int = 1,
@@ -86,6 +87,7 @@ def generate_cables(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "generate",

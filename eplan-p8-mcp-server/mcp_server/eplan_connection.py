@@ -74,9 +74,9 @@ class EPLANConnectionManager:
                 if os.path.exists(dp) and dp not in sys.path:
                     sys.path.append(dp)
 
-            clr.AddReference("Eplan.EplApi.Starteru")
-            clr.AddReference("Eplan.EplApi.RemoteClientu")
-            clr.AddReference("Eplan.EplApi.Remotingu")
+            clr.AddReference("Eplan.EplApi.Starteru")  # type: ignore[attr-defined]
+            clr.AddReference("Eplan.EplApi.RemoteClientu")  # type: ignore[attr-defined]
+            clr.AddReference("Eplan.EplApi.Remotingu")  # type: ignore[attr-defined]
 
             logger.info(f"EPLAN API loaded from: {eplan_path}")
             return True
@@ -147,7 +147,7 @@ class EPLANConnectionManager:
         logger.info(self.last_error)
         return False
 
-    def connect(self, host: str = None, port: str = None) -> dict:
+    def connect(self, host: Optional[str] = None, port: Optional[str] = None) -> dict:
         """Connect to an EPLAN instance."""
         if not self._clr_initialized:
             return {"success": False, "message": self.last_error}

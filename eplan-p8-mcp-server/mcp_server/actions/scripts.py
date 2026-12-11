@@ -13,6 +13,7 @@ def register_script(script_file: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "RegisterScript",
@@ -29,6 +30,7 @@ def unregister_script(script_file: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "UnregisterScript",
@@ -45,6 +47,7 @@ def execute_script(script_file: str) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "ExecuteScript",

@@ -1,15 +1,17 @@
 """
 Layer management actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def change_layer(
-    layer_name: str = None,
-    visible: bool = None,
-    printable: bool = None,
-    editable: bool = None
+    layer_name: Optional[str] = None,
+    visible: Optional[bool] = None,
+    printable: Optional[bool] = None,
+    editable: Optional[bool] = None
 ) -> dict:
     """
     Change graphical layer properties.
@@ -18,6 +20,7 @@ def change_layer(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "changelayer",
@@ -31,7 +34,7 @@ def change_layer(
 
 def export_graphical_layer_table(
     export_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Export graphical layer table.
@@ -40,6 +43,7 @@ def export_graphical_layer_table(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "graphicallayertable",
@@ -52,7 +56,7 @@ def export_graphical_layer_table(
 
 def import_graphical_layer_table(
     import_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Import graphical layer table.
@@ -61,6 +65,7 @@ def import_graphical_layer_table(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "graphicallayertable",

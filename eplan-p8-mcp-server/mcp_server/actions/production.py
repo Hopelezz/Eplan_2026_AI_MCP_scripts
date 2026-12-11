@@ -1,13 +1,15 @@
 """
 NC data and production wiring actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def export_nc_data(
     export_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Export NC data for machines.
@@ -16,6 +18,7 @@ def export_nc_data(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "ExportNCData",
@@ -27,7 +30,7 @@ def export_nc_data(
 
 def export_production_wiring(
     export_file: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Export production wiring data for machines.
@@ -36,6 +39,7 @@ def export_production_wiring(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "ExportProductionWiring",

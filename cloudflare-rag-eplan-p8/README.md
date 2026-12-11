@@ -94,5 +94,5 @@ cloudflare-rag-eplan-p8/
 ## Source Data
 
 The vectors served by this worker are produced from the local ChromaDB at
-[`../eplan-p8-mcp-server/chroma_db_sota/`](../eplan-p8-mcp-server/) by `migration/scripts/01_verify_and_export.py`,
+[`../eplan-p8-mcp-server/mcp_server/chroma_db_sota/`](../eplan-p8-mcp-server/mcp_server/chroma_db_sota/) by `migration/scripts/01_verify_and_export.py`,
 then uploaded to Cloudflare Vectorize by `migration/scripts/02_deploy_to_cloudflare.sh`.

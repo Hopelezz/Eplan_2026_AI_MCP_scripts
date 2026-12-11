@@ -14,9 +14,6 @@ import re
 import hashlib
 import json
 import time
-import zipfile
-import tempfile
-import urllib.request
 from pathlib import Path
 from typing import List, Dict, Optional
 import warnings
@@ -29,7 +26,9 @@ from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.core.node_parser import MarkdownNodeParser, SentenceSplitter
 from llama_index.retrievers.bm25 import BM25Retriever
 from llama_index.core.retrievers import QueryFusionRetriever
+from llama_index.core.retrievers.fusion_retriever import FUSION_MODES
 import chromadb
+from chromadb.api.types import Where
 from llama_index.vector_stores.chroma import ChromaVectorStore
 
 # =============================================================================
@@ -56,7 +55,7 @@ class EplanRAG:
     vector retrieval quality via Markdown parsing and Sentence Semantic Splitting.
     """
 
-    def __init__(self, docs_dir: str = None, db_dir: str = None):
+    def __init__(self, docs_dir: Optional[str] = None, db_dir: Optional[str] = None):
         self.docs_dir = Path(docs_dir) if docs_dir else DOCS_DIR
         self.db_dir = Path(db_dir) if db_dir else CHROMA_DIR
         self.db_dir.mkdir(parents=True, exist_ok=True)
@@ -127,7 +126,7 @@ class EplanRAG:
         with open(self.db_dir / "index_meta.json", "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2)
 
-    def _extract_meta(self, filepath: Path) -> dict:
+    def _extract_meta(self, filepath: Path) -> Optional[Dict[str, str]]:
         try:
             text = filepath.read_text(encoding="utf-8", errors="replace").strip()
         except:
@@ -208,12 +207,17 @@ class EplanRAG:
 
         print("Executing Hierarchical Markdown Node splitting...", flush=True)
         base_nodes = md_parser.get_nodes_from_documents(documents)
-        final_nodes = text_splitter.get_nodes_from_documents(base_nodes)
+        final_nodes = text_splitter._parse_nodes(base_nodes)
 
         # Enhance nodes for Hybrid search
         for i, node in enumerate(final_nodes):
-            h_path = [node.metadata.get(f"Header_{j}") for j in range(1, 4) if node.metadata.get(f"Header_{j}")]
-            header_str = " > ".join(h_path) if h_path else node.metadata.get("title", "")
+            h_path = [
+                header
+                for j in range(1, 4)
+                if isinstance((header := node.metadata.get(f"Header_{j}")), str) and header
+            ]
+            title = node.metadata.get("title")
+            header_str = " > ".join(h_path) if h_path else title if isinstance(title, str) else ""
             node.metadata["header_path"] = header_str
             node.metadata["chunk_index"] = i
 
@@ -227,7 +231,12 @@ class EplanRAG:
 
         return {"status": "indexed", "elapsed_seconds": round(time.time() - start_time, 1), **stats}
 
-    def search(self, query: str, n_results: int = MAX_RESULTS, category: str = None) -> List[Dict]:
+    def search(
+        self,
+        query: str,
+        n_results: int = MAX_RESULTS,
+        category: Optional[str] = None
+    ) -> List[Dict]:
         if self.collection.count() == 0:
             return [{"error": "No documents indexed. Call RAG index refresh."}]
 
@@ -246,25 +255,31 @@ class EplanRAG:
                bm25_retriever = BM25Retriever.from_defaults(nodes=nodes, similarity_top_k=n_results)
                retriever = QueryFusionRetriever(
                    [vector_retriever, bm25_retriever],
-                   similarity_top_k=n_results, num_queries=1, mode="reciprocal_rerank"
+                   similarity_top_k=n_results,
+                   num_queries=1,
+                   mode=FUSION_MODES.RECIPROCAL_RANK
                )
             
             nodes_with_scores = retriever.retrieve(query)
         except Exception as e:
             # Fallback direct query if index files corrupt
             print(f"LlamaIndex hybrid search warning: {e}. Falling back to pure Chroma query.")
-            where_filter = {"category": category} if category else None
+            where_filter: Optional[Where] = {"category": category} if category else None
             bge_query = f"Represent this sentence for searching relevant passages: {query}"
             res = self.collection.query(query_texts=[bge_query], n_results=n_results, where=where_filter, include=["documents", "metadatas", "distances"])
             output = []
-            if res and res["ids"] and res["ids"][0]:
-                for i in range(len(res["ids"][0])):
-                    m = res["metadatas"][0][i]
+            documents = res.get("documents")
+            metadatas = res.get("metadatas")
+            distances = res.get("distances")
+            if documents and documents[0] and metadatas and metadatas[0] and distances and distances[0]:
+                for content, metadata, distance in zip(documents[0], metadatas[0], distances[0]):
+                    if metadata is None or content is None or distance is None:
+                        continue
                     output.append({
-                        "title": m.get("title", ""), "source": m.get("source", ""),
-                        "source_url": m.get("source_url", ""), "category": m.get("category", ""),
-                        "chunk": f"{m.get('chunk_index', 0)}", "relevance": round(1 - res["distances"][0][i], 4),
-                        "content": res["documents"][0][i]
+                        "title": metadata.get("title", ""), "source": metadata.get("source", ""),
+                        "source_url": metadata.get("source_url", ""), "category": metadata.get("category", ""),
+                        "chunk": f"{metadata.get('chunk_index', 0)}", "relevance": round(1 - distance, 4),
+                        "content": content
                     })
             return output
 
@@ -301,7 +316,7 @@ class EplanRAG:
 
 _instance: Optional[EplanRAG] = None
 
-def get_rag(docs_dir: str = None) -> EplanRAG:
+def get_rag(docs_dir: Optional[str] = None) -> EplanRAG:
     global _instance
     if _instance is None:
         _instance = EplanRAG(docs_dir=docs_dir)

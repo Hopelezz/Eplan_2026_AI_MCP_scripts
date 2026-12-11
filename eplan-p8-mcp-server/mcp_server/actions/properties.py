@@ -7,7 +7,7 @@ from typing import Optional
 from ._base import _get_connected_manager, _build_action
 
 
-def get_project_property(property_id: str, project_name: str = None) -> dict:
+def get_project_property(property_id: str, project_name: Optional[str] = None) -> dict:
     """
     Get a property value from the project.
     Action: XEsGetProjectPropertyAction
@@ -19,6 +19,7 @@ def get_project_property(property_id: str, project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XEsGetProjectPropertyAction",
@@ -28,7 +29,7 @@ def get_project_property(property_id: str, project_name: str = None) -> dict:
     return manager.execute_action(action)
 
 
-def set_project_property(property_id: str, value: str, project_name: str = None) -> dict:
+def set_project_property(property_id: str, value: str, project_name: Optional[str] = None) -> dict:
     """
     Set a property value on the project.
     Action: XEsSetProjectPropertyAction
@@ -41,6 +42,7 @@ def set_project_property(property_id: str, value: str, project_name: str = None)
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XEsSetProjectPropertyAction",
@@ -51,7 +53,7 @@ def set_project_property(property_id: str, value: str, project_name: str = None)
     return manager.execute_action(action)
 
 
-def get_page_property(property_id: str, page_name: str = None) -> dict:
+def get_page_property(property_id: str, page_name: Optional[str] = None) -> dict:
     """
     Get a property value from the first selected page.
     Action: XEsGetPagePropertyAction
@@ -63,6 +65,7 @@ def get_page_property(property_id: str, page_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XEsGetPagePropertyAction",
@@ -72,7 +75,7 @@ def get_page_property(property_id: str, page_name: str = None) -> dict:
     return manager.execute_action(action)
 
 
-def set_page_property(property_id: str, value: str, page_name: str = None) -> dict:
+def set_page_property(property_id: str, value: str, page_name: Optional[str] = None) -> dict:
     """
     Set a property value on selected pages.
     Action: XEsSetPagePropertyAction
@@ -85,6 +88,7 @@ def set_page_property(property_id: str, value: str, page_name: str = None) -> di
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XEsSetPagePropertyAction",
@@ -96,8 +100,8 @@ def set_page_property(property_id: str, value: str, page_name: str = None) -> di
 
 
 def get_property(
-    property_id: str = None,
-    property_ident_name: str = None,
+    property_id: Optional[str] = None,
+    property_ident_name: Optional[str] = None,
     property_index: int = 0
 ) -> dict:
     """
@@ -116,6 +120,7 @@ def get_property(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     if property_id:
         action = _build_action(
@@ -137,8 +142,8 @@ def get_property(
 
 def set_property(
     value: str,
-    property_id: str = None,
-    property_ident_name: str = None,
+    property_id: Optional[str] = None,
+    property_ident_name: Optional[str] = None,
     property_index: int = 0
 ) -> dict:
     """
@@ -157,6 +162,7 @@ def set_property(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     if property_id:
         action = _build_action(
@@ -178,7 +184,7 @@ def set_property(
     return manager.execute_action(action)
 
 
-def export_user_properties(export_file: str, project_name: str = None) -> dict:
+def export_user_properties(export_file: str, project_name: Optional[str] = None) -> dict:
     """
     Export user properties to file.
     Action: XEsUserPropertiesExportAction
@@ -190,6 +196,7 @@ def export_user_properties(export_file: str, project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XEsUserPropertiesExportAction",
@@ -199,7 +206,7 @@ def export_user_properties(export_file: str, project_name: str = None) -> dict:
     return manager.execute_action(action)
 
 
-def import_user_properties(import_file: str, project_name: str = None) -> dict:
+def import_user_properties(import_file: str, project_name: Optional[str] = None) -> dict:
     """
     Import user properties from file.
     Action: XEsUserPropertiesImportAction
@@ -211,6 +218,7 @@ def import_user_properties(import_file: str, project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "XEsUserPropertiesImportAction",

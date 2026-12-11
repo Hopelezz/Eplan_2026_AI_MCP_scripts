@@ -1,19 +1,21 @@
 """
 Labeling actions.
 """
+from typing import Optional
+
 
 from ._base import _get_connected_manager, _build_action
 
 
 def create_labels(
     destination_file: str,
-    project_name: str = None,
-    config_scheme: str = None,
-    filter_scheme: str = None,
-    sort_scheme: str = None,
-    language: str = None,
-    record_repeat: int = None,
-    task_repeat: int = None,
+    project_name: Optional[str] = None,
+    config_scheme: Optional[str] = None,
+    filter_scheme: Optional[str] = None,
+    sort_scheme: Optional[str] = None,
+    language: Optional[str] = None,
+    record_repeat: Optional[int] = None,
+    task_repeat: Optional[int] = None,
     show_output: bool = False,
     use_selection: bool = False
 ) -> dict:
@@ -36,6 +38,7 @@ def create_labels(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "label",

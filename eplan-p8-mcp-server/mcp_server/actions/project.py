@@ -2,11 +2,11 @@
 Project management actions.
 """
 
-from typing import List
+from typing import List, Optional
 from ._base import _get_connected_manager, _build_action
 
 
-def open_project(project_path: str, open_mode: str = None) -> dict:
+def open_project(project_path: str, open_mode: Optional[str] = None) -> dict:
     """
     Open a project in EPLAN.
     Action: ProjectOpen
@@ -18,6 +18,7 @@ def open_project(project_path: str, open_mode: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action("ProjectOpen", Project=project_path, OpenMode=open_mode)
     return manager.execute_action(action)
@@ -31,19 +32,20 @@ def close_project() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     return manager.execute_action("XPrjActionProjectClose")
 
 
 def project_management(
     type: str,
-    project_name: str = None,
-    filename: str = None,
-    scheme: str = None,
-    overwrite: bool = None,
-    extended_mode: bool = None,
-    projects_directory: str = None,
-    scan_subdirectories: bool = None
+    project_name: Optional[str] = None,
+    filename: Optional[str] = None,
+    scheme: Optional[str] = None,
+    overwrite: Optional[bool] = None,
+    extended_mode: Optional[bool] = None,
+    projects_directory: Optional[str] = None,
+    scan_subdirectories: Optional[bool] = None
 ) -> dict:
     """
     Project management operations.
@@ -64,6 +66,7 @@ def project_management(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "projectmanagement",
@@ -90,6 +93,7 @@ def upgrade_projects(project_paths: List[str]) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     # Build action with numbered project parameters
     parts = ["XPrjActionUpgradeProjects"]
@@ -99,7 +103,7 @@ def upgrade_projects(project_paths: List[str]) -> dict:
     return manager.execute_action(" ".join(parts))
 
 
-def compress_project(project_name: str = None) -> dict:
+def compress_project(project_name: Optional[str] = None) -> dict:
     """
     Compress a project to reduce file size.
     Action: compress
@@ -107,6 +111,7 @@ def compress_project(project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "compress",
@@ -115,7 +120,7 @@ def compress_project(project_name: str = None) -> dict:
     return manager.execute_action(action)
 
 
-def synchronize_project(project_name: str = None) -> dict:
+def synchronize_project(project_name: Optional[str] = None) -> dict:
     """
     Synchronize project data.
     Action: synchronize
@@ -123,6 +128,7 @@ def synchronize_project(project_name: str = None) -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "synchronize",
@@ -139,6 +145,7 @@ def get_current_project() -> dict:
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "selectionset",
@@ -149,7 +156,7 @@ def get_current_project() -> dict:
 
 def set_project_language(
     language: str,
-    project_name: str = None,
+    project_name: Optional[str] = None,
     read_write: bool = True
 ) -> dict:
     """
@@ -159,6 +166,7 @@ def set_project_language(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "SetProjectLanguage",
@@ -171,7 +179,7 @@ def set_project_language(
 
 def switch_project_type(
     project_type: str,
-    project_name: str = None
+    project_name: Optional[str] = None
 ) -> dict:
     """
     Change the type of project.
@@ -180,6 +188,7 @@ def switch_project_type(
     manager, error = _get_connected_manager()
     if error:
         return error
+    assert manager is not None
 
     action = _build_action(
         "SwitchProjectType",
